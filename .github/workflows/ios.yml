@@ -37,7 +37,25 @@ jobs:
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            build
+            build 2>&1 | tee build.log
+
+      - name: Publish build errors
+        if: failure()
+        working-directory: ios
+        run: |
+          if [ ! -f build.log ]; then
+            echo "::error title=Xcode build::build.log was not created"
+            exit 0
+          fi
+          ERRORS="$(grep -E 'error:|fatal error:|BUILD FAILED|The following build commands failed|No such module|not found' build.log | head -n 80 || true)"
+          if [ -z "$ERRORS" ]; then
+            ERRORS="$(tail -n 80 build.log)"
+          fi
+          ERRORS="${ERRORS//'%'/'%25'}"
+          ERRORS="${ERRORS//$'\r'/''}"
+          ERRORS="${ERRORS//$'\n'/'%0A'}"
+          echo "::error title=Xcode build errors::${ERRORS}"
+          exit 0
 
       - name: Package unsigned IPA
         working-directory: ios
