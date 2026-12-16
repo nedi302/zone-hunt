@@ -113,6 +113,7 @@
 "error_connection" = "Connection to the game server failed. Check your internet and try again.";
 "error_connection_create" = "Connection to the game server failed. Check your internet and try again.";
 "error_connection_join" = "Connection to the game server failed. Check your internet.";
+"error_connection_detail" = "Details: %@";
 "error_enter_catch" = "Please enter the 4-digit catch code.";
 "error_frozen" = "You are frozen and cannot act.";
 "error_game_started" = "This game has already started or ended.";

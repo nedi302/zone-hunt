@@ -113,6 +113,7 @@
 "error_connection" = "Connexion au serveur impossible. Vérifie ta connexion internet et réessaie.";
 "error_connection_create" = "Connexion au serveur de jeu échouée. Vérifie ton internet et réessaie.";
 "error_connection_join" = "Connexion au serveur de jeu échouée. Vérifie ton internet.";
+"error_connection_detail" = "Détails : %@";
 "error_enter_catch" = "Saisis le code de capture à 4 chiffres.";
 "error_frozen" = "Tu es gelé et tu ne peux pas agir.";
 "error_game_started" = "Cette partie a déjà commencé ou est terminée.";

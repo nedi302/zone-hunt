@@ -113,6 +113,7 @@
 "error_connection" = "No se pudo conectar al servidor. Comprueba tu internet e inténtalo de nuevo.";
 "error_connection_create" = "No se pudo conectar al servidor de juego. Comprueba tu internet e inténtalo de nuevo.";
 "error_connection_join" = "No se pudo conectar al servidor de juego. Comprueba tu internet.";
+"error_connection_detail" = "Detalles: %@";
 "error_enter_catch" = "Introduce el código de captura de 4 dígitos.";
 "error_frozen" = "Estás congelado y no puedes actuar.";
 "error_game_started" = "Esta partida ya ha empezado o terminado.";

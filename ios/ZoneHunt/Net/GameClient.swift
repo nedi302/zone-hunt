@@ -1,11 +1,28 @@
 import Foundation
 import Combine
 import CocoaMQTT
+import CocoaMQTTWebSocket
 
 enum AppScreen: Equatable {
     case home
     case lobby
     case game
+}
+
+/// Transport used to reach the MQTT broker. The first working transport wins,
+/// so the app still connects when a network blocks a port or a TLS path fails.
+enum MQTTTransport: CaseIterable {
+    case tls
+    case wss
+    case tcp
+
+    var label: String {
+        switch self {
+        case .tls: return "TLS 8883"
+        case .wss: return "WSS 8084"
+        case .tcp: return "TCP 1883"
+        }
+    }
 }
 
 struct ChatDraft {
@@ -51,6 +68,13 @@ final class GameClient: NSObject, ObservableObject {
     var subscriptions: Set<String> = []
     var connectionCompletion: ((Bool) -> Void)?
     var connectionTimeout: Timer?
+    private static let brokerHost = "broker.emqx.io"
+    private var connectToken = 0
+    private var connectAttemptIndex = 0
+    private var connectErrors: [String] = []
+    private var currentTransport: MQTTTransport = .tls
+    private(set) var activeTransport = ""
+    private(set) var lastConnectionDiagnostics = ""
     var heartbeatTimer: Timer?
     var pingTimer: Timer?
     var keepaliveTimer: Timer?
@@ -98,6 +122,7 @@ final class GameClient: NSObject, ObservableObject {
 
     func resetToHome() {
         stopAllTimers()
+        abortConnectionAttempts()
         retireMQTT()
         phase = .home
         lobby = nil
@@ -165,7 +190,7 @@ final class GameClient: NSObject, ObservableObject {
         connect { ok in
             guard ok else {
                 self.busy = false
-                self.fail(L10n.t("error_connection"))
+                self.fail(self.connectionFailureMessage("error_connection"))
                 return
             }
             self.subscribe(self.eventTopic)
@@ -199,7 +224,7 @@ final class GameClient: NSObject, ObservableObject {
         connect { ok in
             guard ok else {
                 self.busy = false
-                self.fail(L10n.t("error_connection_join"))
+                self.fail(self.connectionFailureMessage("error_connection_join"))
                 return
             }
             self.subscribe(self.lobbyTopic)
@@ -593,6 +618,22 @@ final class GameClient: NSObject, ObservableObject {
         statusText = ""
     }
 
+    /// Adds the per-transport failure reasons to the generic connection error
+    /// so a failed connection attempt can be diagnosed on the device.
+    func connectionFailureMessage(_ key: String) -> String {
+        let base = L10n.t(key)
+        guard !lastConnectionDiagnostics.isEmpty else { return base }
+        return base + "\n\n" + L10n.t("error_connection_detail", lastConnectionDiagnostics)
+    }
+
+    private func abortConnectionAttempts() {
+        connectToken += 1
+        connectionTimeout?.invalidate()
+        connectionTimeout = nil
+        connectionCompletion = nil
+        connectErrors = []
+    }
+
     func updateLocation(lat: Double, lng: Double, accuracy: Double) {
         lastLocation = (lat, lng, accuracy)
         locationTick += 1
@@ -627,27 +668,117 @@ final class GameClient: NSObject, ObservableObject {
 
 extension GameClient: CocoaMQTTDelegate {
     func connect(completion: @escaping (Bool) -> Void) {
+        connectionTimeout?.invalidate()
+        connectionTimeout = nil
+        dropMQTT()
+        connectToken += 1
+        connectAttemptIndex = 0
+        connectErrors = []
+        lastConnectionDiagnostics = ""
+        activeTransport = ""
+        connectionCompletion = completion
+        startConnectionAttempt(index: 0)
+    }
+
+    /// Tries the transports in order: MQTT over TLS (8883), secure WebSocket
+    /// (8084) and finally plain MQTT (1883). Each attempt has its own timeout
+    /// and failure reasons are collected for the error dialog.
+    private func startConnectionAttempt(index: Int) {
+        guard connectionCompletion != nil else { return }
+        let transports = MQTTTransport.allCases
+        guard index < transports.count else {
+            finishConnectionAttempts()
+            return
+        }
+        connectAttemptIndex = index
+        let transport = transports[index]
+        currentTransport = transport
         let compact = playerId.replacingOccurrences(of: "-", with: "")
         let clientId = "zj-" + String(compact.prefix(18)) + "-" + String(Int.random(in: 1000...9999))
-        let client = CocoaMQTT(clientID: clientId, host: "broker.emqx.io", port: 8883)
-        client.enableSSL = true
+        let client: CocoaMQTT
+        switch transport {
+        case .tls:
+            client = CocoaMQTT(clientID: clientId, host: Self.brokerHost, port: 8883)
+            client.enableSSL = true
+        case .wss:
+            let webSocket = CocoaMQTTWebSocket(uri: "/mqtt")
+            webSocket.enableSSL = true
+            client = CocoaMQTT(clientID: clientId, host: Self.brokerHost, port: 8084, socket: webSocket)
+            client.enableSSL = true
+        case .tcp:
+            client = CocoaMQTT(clientID: clientId, host: Self.brokerHost, port: 1883)
+            client.enableSSL = false
+        }
+        client.backgroundOnSocket = false
         client.cleanSession = true
-        client.autoReconnect = true
-        client.autoReconnectTimeInterval = 2
-        client.maxAutoReconnectTimeInterval = 30
+        client.autoReconnect = false
         client.keepAlive = 30
         client.delegate = self
         mqtt = client
-        connectionCompletion = completion
         connectionTimeout?.invalidate()
-        connectionTimeout = Timer.scheduledTimer(withTimeInterval: 15, repeats: false) { [weak self] _ in
-            guard let self = self, self.connectionCompletion != nil else { return }
-            let pending = self.connectionCompletion
-            self.connectionCompletion = nil
-            self.retireMQTT()
-            pending?(false)
+        connectionTimeout = Timer.scheduledTimer(withTimeInterval: 8, repeats: false) { [weak self, weak client] _ in
+            guard let self = self, let client = client,
+                  client === self.mqtt, self.connectAttemptIndex == index else { return }
+            self.failCurrentConnectionAttempt(reason: "timeout")
         }
-        _ = client.connect()
+        if !client.connect() {
+            failCurrentConnectionAttempt(reason: "start failed")
+        }
+    }
+
+    private func failCurrentConnectionAttempt(reason: String) {
+        connectionTimeout?.invalidate()
+        connectionTimeout = nil
+        let label = currentTransport.label
+        let index = connectAttemptIndex
+        connectErrors.append("\(label): \(reason)")
+        let failed = mqtt
+        mqtt = nil
+        connected = false
+        failed?.autoReconnect = false
+        failed?.delegate = nil
+        failed?.disconnect()
+        guard connectionCompletion != nil else { return }
+        if index + 1 < MQTTTransport.allCases.count {
+            let token = connectToken
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { [weak self] in
+                guard let self = self, token == self.connectToken,
+                      self.connectionCompletion != nil else { return }
+                self.startConnectionAttempt(index: index + 1)
+            }
+        } else {
+            finishConnectionAttempts()
+        }
+    }
+
+    private func finishConnectionAttempts() {
+        connectionTimeout?.invalidate()
+        connectionTimeout = nil
+        lastConnectionDiagnostics = connectErrors.joined(separator: " · ")
+        let pending = connectionCompletion
+        connectionCompletion = nil
+        pending?(false)
+    }
+
+    /// Drops the current client immediately without triggering another
+    /// transport attempt. Late callbacks are ignored because `mqtt` is nil.
+    private func dropMQTT() {
+        let client = mqtt
+        mqtt = nil
+        connected = false
+        client?.autoReconnect = false
+        client?.delegate = nil
+        client?.disconnect()
+    }
+
+    private static func describeConnectionError(_ error: Error?) -> String {
+        guard let error = error as NSError? else { return "disconnected" }
+        var text = "\(error.domain) \(error.code)"
+        let description = error.localizedDescription
+        if !description.isEmpty, description.count <= 60 {
+            text += ": \(description)"
+        }
+        return text
     }
 
     func subscribe(_ topic: String) {
@@ -678,6 +809,7 @@ extension GameClient: CocoaMQTTDelegate {
     }
 
     func disconnectQuietly() {
+        abortConnectionAttempts()
         retireMQTT()
     }
 
@@ -701,8 +833,13 @@ extension GameClient: CocoaMQTTDelegate {
             connected = true
             connectionTimeout?.invalidate()
             connectionTimeout = nil
+            activeTransport = currentTransport.label
+            mqtt.autoReconnect = true
+            mqtt.autoReconnectTimeInterval = 2
+            mqtt.maxAutoReconnectTimeInterval = 30
             if let completion = connectionCompletion {
                 connectionCompletion = nil
+                connectErrors = []
                 completion(true)
             } else {
                 // Automatic reconnect: restore all topic subscriptions.
@@ -712,12 +849,9 @@ extension GameClient: CocoaMQTTDelegate {
                 }
                 publishHeartbeat()
             }
-        } else {
+        } else if connectionCompletion != nil {
             connected = false
-            let pending = connectionCompletion
-            connectionCompletion = nil
-            retireMQTT()
-            pending?(false)
+            failCurrentConnectionAttempt(reason: "CONNACK \(ack)")
         }
     }
 
@@ -746,11 +880,7 @@ extension GameClient: CocoaMQTTDelegate {
         guard mqtt === self.mqtt else { return }
         connected = false
         if connectionCompletion != nil {
-            connectionTimeout?.invalidate()
-            let pending = connectionCompletion
-            connectionCompletion = nil
-            retireMQTT()
-            pending?(false)
+            failCurrentConnectionAttempt(reason: Self.describeConnectionError(err))
         }
     }
 }

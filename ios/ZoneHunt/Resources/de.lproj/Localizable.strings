@@ -113,6 +113,7 @@
 "error_connection" = "Verbindung zum Spielserver fehlgeschlagen. Prüfe dein Internet und versuche es erneut.";
 "error_connection_create" = "Verbindung zum Spielserver fehlgeschlagen. Bitte Internet prüfen und erneut versuchen.";
 "error_connection_join" = "Verbindung zum Spielserver fehlgeschlagen. Bitte Internet prüfen.";
+"error_connection_detail" = "Details: %@";
 "error_enter_catch" = "Bitte den 4-stelligen Fangcode eingeben.";
 "error_frozen" = "Du bist eingefroren und kannst nicht handeln.";
 "error_game_started" = "Dieses Spiel ist bereits gestartet oder beendet.";
