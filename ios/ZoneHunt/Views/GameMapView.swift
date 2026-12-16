@@ -41,6 +41,7 @@ struct GameMapView: UIViewRepresentable {
 
         init(parent: GameMapView) {
             self.parent = parent
+            super.init()
         }
 
         func update(map: MKMapView) {

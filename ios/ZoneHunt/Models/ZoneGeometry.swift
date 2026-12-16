@@ -44,32 +44,35 @@ final class ZoneGeometry {
 
     init(originLat: Double, originLng: Double, initialRadiusMeters: Int,
          shrinkMetersPerMinute: Int, roundDurationMs: Int64, seed: Int64) {
+        let radius = max(GameSettings.absoluteMinRadius, initialRadiusMeters)
+        let shrink = max(0, shrinkMetersPerMinute)
+        let duration = max(0, roundDurationMs)
         self.originLat = originLat
         self.originLng = originLng
-        self.initialRadiusMeters = max(GameSettings.absoluteMinRadius, initialRadiusMeters)
-        self.shrinkMetersPerMinute = max(0, shrinkMetersPerMinute)
-        self.roundDurationMs = max(0, roundDurationMs)
+        self.initialRadiusMeters = radius
+        self.shrinkMetersPerMinute = shrink
+        self.roundDurationMs = duration
         self.seed = seed
 
         var times: [Int64] = [0]
-        if self.roundDurationMs <= 0 {
+        if duration <= 0 {
             times.append(Self.stageMs)
         } else {
             var time = Self.stageMs
-            while time < self.roundDurationMs {
+            while time < duration {
                 times.append(time)
                 time += Self.stageMs
             }
-            if times[times.count - 1] != self.roundDurationMs {
-                times.append(self.roundDurationMs)
+            if times[times.count - 1] != duration {
+                times.append(duration)
             }
         }
         self.changeTimesMs = times
         self.zones = Self.buildZones(times: times,
                                      originLat: originLat,
                                      originLng: originLng,
-                                     initialRadius: self.initialRadiusMeters,
-                                     shrink: self.shrinkMetersPerMinute,
+                                     initialRadius: radius,
+                                     shrink: shrink,
                                      seed: seed)
     }
 
@@ -126,7 +129,7 @@ final class ZoneGeometry {
             var lng = previous.lng + Geo.longitudeOffset(previous.lat, east)
 
             let actual = Geo.distance(previous.lat, previous.lng, lat, lng)
-            if actual > maxStep && actual > 0 {
+            if actual > Double(maxStep) && actual > 0 {
                 let scale = Double(maxStep) / actual
                 lat = previous.lat + (lat - previous.lat) * scale
                 lng = previous.lng + (lng - previous.lng) * scale

@@ -49,11 +49,11 @@ jobs:
           fi
           ERRORS="$(grep -E 'error:|fatal error:|BUILD FAILED|The following build commands failed|No such module|not found' build.log | head -n 80 || true)"
           if [ -z "$ERRORS" ]; then
-            ERRORS="$(tail -n 80 build.log)"
+            ERRORS="$(tail -n 40 build.log)"
           fi
-          ERRORS="${ERRORS//'%'/'%25'}"
-          ERRORS="${ERRORS//$'\r'/''}"
-          ERRORS="${ERRORS//$'\n'/'%0A'}"
+          ERRORS="${ERRORS//%/%25}"
+          ERRORS="${ERRORS//$'\r'/}"
+          ERRORS="${ERRORS//$'\n'/%0A}"
           echo "::error title=Xcode build errors::${ERRORS}"
           exit 0
 

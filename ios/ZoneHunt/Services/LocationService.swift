@@ -9,9 +9,11 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
     @Published var errorText: String?
     var onUpdate: ((CLLocation) -> Void)?
 
-    private let manager = CLLocationManager()
+    private let manager: CLLocationManager
 
     override init() {
+        let manager = CLLocationManager()
+        self.manager = manager
         status = manager.authorizationStatus
         super.init()
         manager.delegate = self
