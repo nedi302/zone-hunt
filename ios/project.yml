@@ -1,0 +1,61 @@
+name: ZoneHunt
+options:
+  bundleIdPrefix: com.zonehunt
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+  xcodeVersion: "15.0"
+
+packages:
+  CocoaMQTT:
+    url: https://github.com/emqx/CocoaMQTT.git
+    exactVersion: 2.4.0
+
+targets:
+  ZoneHunt:
+    type: application
+    platform: iOS
+    sources:
+      - path: ZoneHunt
+    dependencies:
+      - package: CocoaMQTT
+        product: CocoaMQTT
+    info:
+      path: ZoneHunt/Info.plist
+      properties:
+        CFBundleDisplayName: Zone Hunt
+        CFBundleShortVersionString: "1.7.5"
+        CFBundleVersion: "22"
+        UILaunchScreen: {}
+        UIRequiresFullScreen: true
+        UIUserInterfaceStyle: Dark
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        ITSAppUsesNonExemptEncryption: false
+        NSLocationWhenInUseUsageDescription: >-
+          Zone Hunt uses your location to place you on the map and to keep the
+          shrinking zone and catch codes fair.
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.zonehunt.app
+        MARKETING_VERSION: "1.7.5"
+        CURRENT_PROJECT_VERSION: "22"
+        TARGETED_DEVICE_FAMILY: "1"
+        SWIFT_VERSION: "5.0"
+        IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+
+schemes:
+  ZoneHunt:
+    build:
+      targets:
+        ZoneHunt: all
+    run:
+      config: Debug
+    archive:
+      config: Release
