@@ -728,8 +728,6 @@
 "settings_about_desc" = "Zone Hunt is serverless: the map, GPS and realtime connection run on your phone.";
 "settings_appearance" = "Appearance";
 "settings_appearance_desc" = "Zone Hunt uses a dark glass design with translucent surfaces and high-contrast controls.";
-"settings_design_active" = "Liquid glass active";
-"settings_design_active_desc" = "Translucent dark surfaces and a floating glass navigation bar.";
 "settings_kicker" = "SETTINGS";
 "settings_language" = "Language";
 "settings_language_desc" = "Choose the language for the app. “System default” follows your device.";

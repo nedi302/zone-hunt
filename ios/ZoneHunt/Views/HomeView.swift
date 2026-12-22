@@ -821,32 +821,11 @@ struct HomeView: View {
     private var appearanceCard: some View {
         VStack(alignment: .leading, spacing: 0) {
             SectionTitle(text: L10n.t("settings_appearance"))
-            HStack(spacing: 14) {
-                ZStack {
-                    Circle()
-                        .fill(Theme.mint.opacity(0.14))
-                        .frame(width: 44, height: 44)
-                    Image(systemName: "gearshape.fill")
-                        .font(.system(size: 18, weight: .semibold))
-                        .foregroundColor(Theme.mint)
-                }
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(L10n.t("settings_design_active"))
-                        .font(.system(size: 15, weight: .bold, design: .rounded))
-                        .foregroundColor(.white)
-                    Text(L10n.t("settings_design_active_desc"))
-                        .font(.system(size: 12, weight: .medium, design: .rounded))
-                        .foregroundColor(Theme.textSecondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(.top, 12)
             Text(L10n.t("settings_appearance_desc"))
                 .font(.system(size: 12, weight: .medium, design: .rounded))
                 .foregroundColor(Theme.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, 12)
+                .padding(.top, 10)
         }
         .padding(18)
         .cardStyle()

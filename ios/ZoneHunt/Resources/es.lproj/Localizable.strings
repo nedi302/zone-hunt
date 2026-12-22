@@ -728,8 +728,6 @@
 "settings_about_desc" = "Zone Hunt funciona sin servidor propio: el mapa, el GPS y la conexión en tiempo real se ejecutan en tu teléfono.";
 "settings_appearance" = "Apariencia";
 "settings_appearance_desc" = "Zone Hunt usa un diseño de cristal oscuro con superficies translúcidas y controles de alto contraste.";
-"settings_design_active" = "Cristal líquido activo";
-"settings_design_active_desc" = "Superficies oscuras translúcidas y una barra de navegación de cristal flotante.";
 "settings_kicker" = "AJUSTES";
 "settings_language" = "Idioma";
 "settings_language_desc" = "Elige el idioma de la app. «Idioma del sistema» sigue tu dispositivo.";
