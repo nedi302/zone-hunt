@@ -877,7 +877,33 @@ struct HomeView: View {
 
     // MARK: - Bottom navigation
 
+    @ViewBuilder
     private var bottomNavigation: some View {
+        if #available(iOS 26.0, *) {
+            liquidGlassBottomNavigation
+        } else {
+            classicBottomNavigation
+        }
+    }
+
+    @available(iOS 26.0, *)
+    private var liquidGlassBottomNavigation: some View {
+        GlassEffectContainer(spacing: 18) {
+            HStack(spacing: 4) {
+                navTab(.home, icon: "house.fill", label: L10n.t("nav_home"))
+                navTab(.profile, icon: "person.fill", label: L10n.t("nav_profile"))
+                navTab(.settings, icon: "gearshape.fill", label: L10n.t("nav_settings"))
+            }
+            .padding(6)
+            .glassEffect(.regular.interactive(), in: Capsule())
+        }
+        .padding(.horizontal, 18)
+        .padding(.top, 8)
+        .padding(.bottom, 8)
+    }
+
+    /// Standard dark iOS-style tab bar for systems without Liquid Glass.
+    private var classicBottomNavigation: some View {
         HStack(spacing: 4) {
             navTab(.home, icon: "house.fill", label: L10n.t("nav_home"))
             navTab(.profile, icon: "person.fill", label: L10n.t("nav_profile"))
