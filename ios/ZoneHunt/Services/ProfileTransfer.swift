@@ -245,7 +245,7 @@ private final class ProfileCreateOperation: ProfileBrokerOperation {
     private let code: String
     private let onCreated: (String, Int64) -> Void
     private let onError: (Int) -> Void
-    private var expectedPacketId: UInt16 = 0
+    private var expectedPacketId: Int = 0
     private var ackTimeout: DispatchWorkItem?
 
     init(name: String, distance: Double, createdAt: Int64, expiresAt: Int64, code: String,
@@ -281,7 +281,7 @@ private final class ProfileCreateOperation: ProfileBrokerOperation {
     }
 
     override func onPublishAck(_ id: UInt16) {
-        if expectedPacketId != 0 && id != expectedPacketId { return }
+        if expectedPacketId != 0 && Int(id) != expectedPacketId { return }
         ackTimeout?.cancel()
         ackTimeout = nil
         let code = self.code
@@ -374,7 +374,7 @@ private final class ProfileFetchOperation: ProfileBrokerOperation {
 
 private final class ProfileConsumeOperation: ProfileBrokerOperation {
     private let code: String
-    private var expectedPacketId: UInt16 = 0
+    private var expectedPacketId: Int = 0
     private var ackTimeout: DispatchWorkItem?
 
     init(code: String) { self.code = code }
@@ -395,7 +395,7 @@ private final class ProfileConsumeOperation: ProfileBrokerOperation {
     }
 
     override func onPublishAck(_ id: UInt16) {
-        if expectedPacketId != 0 && id != expectedPacketId { return }
+        if expectedPacketId != 0 && Int(id) != expectedPacketId { return }
         ackTimeout?.cancel()
         ackTimeout = nil
         finishCleanly {}

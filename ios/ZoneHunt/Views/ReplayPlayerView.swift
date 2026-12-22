@@ -469,7 +469,7 @@ struct ReplayPlayerView: View {
         let loaded = ReplayStore.load(replayId)
         replay = loaded
         if let replay = loaded {
-            let duration = max(1000, max(replay.durationMs, replay.maxSampleTime()))
+            let duration = max(1000, max(replay.durationMs, replay.maxSampleTime))
             durationMs = duration
             tracks = ReplayPathBuilder.makeTracks(replay)
             let huntingDuration = replay.roundDurationMs > 0

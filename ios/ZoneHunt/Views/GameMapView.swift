@@ -423,7 +423,7 @@ struct GameMapView: UIViewRepresentable {
                 desiredPlayers = computeVisiblePlayers(now: now)
             }
             reconcilePlayers(desiredPlayers, map: map)
-            let desiredDecoys = parent.placingDecoy ? [:] : computeVisibleDecoys()
+            let desiredDecoys: [String: DecoyMarker] = parent.placingDecoy ? [:] : computeVisibleDecoys()
             reconcileDecoys(desiredDecoys, map: map)
         }
 
