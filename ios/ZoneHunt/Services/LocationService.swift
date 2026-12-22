@@ -42,6 +42,10 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
         }
     }
 
+    func stop() {
+        manager.stopUpdatingLocation()
+    }
+
     func openSettings() {
         guard let url = URL(string: UIApplication.openSettingsURLString) else { return }
         UIApplication.shared.open(url)
@@ -56,6 +60,11 @@ final class LocationService: NSObject, ObservableObject, CLLocationManagerDelega
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         guard let latest = locations.last else { return }
+        // Ignore cached fixes from another place, like Android's 90 s check.
+        let ageMs = abs(Date().timeIntervalSince(latest.timestamp) * 1000.0)
+        if latest.timestamp.timeIntervalSince1970 > 0 && ageMs > 90_000 {
+            return
+        }
         location = latest
         errorText = nil
         onUpdate?(latest)

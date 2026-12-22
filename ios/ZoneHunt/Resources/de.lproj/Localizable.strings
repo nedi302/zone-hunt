@@ -27,6 +27,8 @@
 "chat_title" = "CHAT";
 "close" = "Schließen";
 "code_copied" = "Code kopiert";
+"coins.one" = "%1$d Münze";
+"coins.other" = "%1$d Münzen";
 "connecting" = "Verbindung wird aufgebaut …";
 "copy" = "Kopieren";
 "copy_code" = "Code kopieren";
@@ -112,8 +114,8 @@
 "error_code_invalid" = "Gib den 4-stelligen Lobby-Code ein.";
 "error_connection" = "Verbindung zum Spielserver fehlgeschlagen. Prüfe dein Internet und versuche es erneut.";
 "error_connection_create" = "Verbindung zum Spielserver fehlgeschlagen. Bitte Internet prüfen und erneut versuchen.";
+"error_connection_detail" = "Verbindungsversuche: %1$@";
 "error_connection_join" = "Verbindung zum Spielserver fehlgeschlagen. Bitte Internet prüfen.";
-"error_connection_detail" = "Details: %@";
 "error_enter_catch" = "Bitte den 4-stelligen Fangcode eingeben.";
 "error_frozen" = "Du bist eingefroren und kannst nicht handeln.";
 "error_game_started" = "Dieses Spiel ist bereits gestartet oder beendet.";
@@ -386,6 +388,8 @@
 "game_zone_now_prefix" = "JETZT · %1$@";
 "hide" = "Verbergen";
 "hider" = "Verstecker";
+"hiders_count.one" = "%1$d Verstecker";
+"hiders_count.other" = "%1$d Verstecker";
 "host" = "Host";
 "join_button" = "Beitreten";
 "join_code_label" = "BEITRITTSCODE";
@@ -615,6 +619,8 @@
 "ping_now" = "PING!";
 "player" = "Spieler";
 "player_name_hint" = "Dein Spielername";
+"players_count.one" = "%1$d Spieler";
+"players_count.other" = "%1$d Spieler";
 "profile_calories" = "Kalorien";
 "profile_change_name" = "Name im Start-Tab ändern";
 "profile_distance" = "Gesamtstrecke";

@@ -28,6 +28,7 @@ final class ZoneGeometry {
     let shrinkMetersPerMinute: Int
     let roundDurationMs: Int64
     let seed: Int64
+    private let moveCenter: Bool
 
     private let changeTimesMs: [Int64]
     private let zones: [Zone]
@@ -42,8 +43,17 @@ final class ZoneGeometry {
         return Int64(bitPattern: hash)
     }
 
+    convenience init(originLat: Double, originLng: Double, initialRadiusMeters: Int,
+                     shrinkMetersPerMinute: Int, roundDurationMs: Int64, seed: Int64) {
+        self.init(originLat: originLat, originLng: originLng,
+                  initialRadiusMeters: initialRadiusMeters,
+                  shrinkMetersPerMinute: shrinkMetersPerMinute,
+                  roundDurationMs: roundDurationMs, seed: seed, moveCenter: true)
+    }
+
     init(originLat: Double, originLng: Double, initialRadiusMeters: Int,
-         shrinkMetersPerMinute: Int, roundDurationMs: Int64, seed: Int64) {
+         shrinkMetersPerMinute: Int, roundDurationMs: Int64, seed: Int64,
+         moveCenter: Bool) {
         let radius = max(GameSettings.absoluteMinRadius, initialRadiusMeters)
         let shrink = max(0, shrinkMetersPerMinute)
         let duration = max(0, roundDurationMs)
@@ -53,6 +63,7 @@ final class ZoneGeometry {
         self.shrinkMetersPerMinute = shrink
         self.roundDurationMs = duration
         self.seed = seed
+        self.moveCenter = moveCenter
 
         var times: [Int64] = [0]
         if duration <= 0 {
@@ -73,7 +84,8 @@ final class ZoneGeometry {
                                      originLng: originLng,
                                      initialRadius: radius,
                                      shrink: shrink,
-                                     seed: seed)
+                                     seed: seed,
+                                     moveCenter: moveCenter)
     }
 
     func frameAt(_ huntingElapsedMs: Int64) -> Frame {
@@ -109,7 +121,8 @@ final class ZoneGeometry {
     var stageCount: Int { zones.count }
 
     private static func buildZones(times: [Int64], originLat: Double, originLng: Double,
-                                   initialRadius: Int, shrink: Int, seed: Int64) -> [Zone] {
+                                   initialRadius: Int, shrink: Int, seed: Int64,
+                                   moveCenter: Bool) -> [Zone] {
         var result: [Zone] = [Zone(lat: originLat, lng: originLng,
                                    radiusMeters: radius(initial: initialRadius, shrink: shrink, at: 0))]
         var random = JavaRandom(seed: seed)
@@ -122,9 +135,18 @@ final class ZoneGeometry {
             if i > 1 {
                 angle += (random.nextDouble() - 0.5) * 170.0 * .pi / 180.0
             }
-            let step = maxStep <= 0 ? 0 : Double(maxStep) * (0.70 + random.nextDouble() * 0.30)
-            let north = cos(angle) * step
-            let east = sin(angle) * step
+            let step: Double
+            if !moveCenter || maxStep <= 0 {
+                step = 0
+            } else {
+                step = Double(maxStep) * (0.70 + random.nextDouble() * 0.30)
+            }
+            var north = cos(angle) * step
+            var east = sin(angle) * step
+            if !moveCenter {
+                north = 0
+                east = 0
+            }
             var lat = previous.lat + Geo.latitudeOffset(north)
             var lng = previous.lng + Geo.longitudeOffset(previous.lat, east)
 

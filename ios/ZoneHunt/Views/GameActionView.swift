@@ -189,10 +189,11 @@ struct GameActionView: View {
             }
 
             Button {
-                if let error = client.submitAssassinKill() {
-                    errorText = error
-                } else {
+                let result = client.submitAssassinKill()
+                if result.success {
                     dismiss()
+                } else {
+                    errorText = result.message
                 }
             } label: {
                 Text(L10n.t("game_kill"))
@@ -208,10 +209,11 @@ struct GameActionView: View {
 
     private func submitCatch() {
         guard let target = client.catchTargets().first(where: { $0.id == selectedId }) else { return }
-        if let error = client.submitCatch(targetId: target.id, enteredCode: code) {
-            errorText = error
-        } else {
+        let result = client.submitCatch(targetId: target.id, enteredCode: code)
+        if result.success {
             dismiss()
+        } else {
+            errorText = result.message
         }
     }
 }

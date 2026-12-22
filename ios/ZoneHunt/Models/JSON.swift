@@ -41,7 +41,8 @@ extension Dictionary where Key == String, Value == Any {
     }
 
     func objects(_ key: String) -> [[String: Any]] {
-        return (self[key] as? [[String: Any]]) ?? []
+        guard let raw = self[key] as? [Any] else { return [] }
+        return raw.compactMap { $0 as? [String: Any] }
     }
 
     func has(_ key: String) -> Bool {
@@ -73,6 +74,17 @@ enum Hash {
     static func sha256(_ input: String) -> String {
         let digest = SHA256.hash(Array(input.utf8))
         return digest.map { String(format: "%02x", $0) }.joined()
+    }
+
+    static func matches(_ enteredCode: String, _ playerId: String, _ expectedHash: String) -> Bool {
+        if expectedHash.isEmpty { return false }
+        let actual = sha256(enteredCode + "|" + playerId)
+        if actual.count != expectedHash.count { return false }
+        var diff: UInt32 = 0
+        for (a, b) in zip(actual.utf16, expectedHash.utf16) {
+            diff |= UInt32(a ^ b)
+        }
+        return diff == 0
     }
 }
 

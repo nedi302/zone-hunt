@@ -24,12 +24,12 @@ enum Geo {
 
     static func formatDistance(_ meters: Int) -> String {
         if meters < 1000 { return "\(meters) m" }
-        return String(format: "%.1f km", Double(meters) / 1000.0)
+        return String(format: "%.1f km", locale: Locale.current, Double(meters) / 1000.0)
     }
 
     static func formatClock(_ millis: Int64) -> String {
         let total = max(0, millis / 1000)
-        return String(format: "%02d:%02d", total / 60, total % 60)
+        return String(format: "%02d:%02d", locale: Locale.current, total / 60, total % 60)
     }
 
     static func formatDuration(_ millis: Int64) -> String {
@@ -38,6 +38,14 @@ enum Geo {
         let hours = minutes / 60
         let rest = minutes % 60
         return rest == 0 ? "\(hours) h" : "\(hours) h \(rest) min"
+    }
+
+    /// Relative age text matching Android's Geo.ago.
+    static func ago(_ elapsedMs: Int64) -> String {
+        if elapsedMs <= 0 { return L10n.t("time_no_ping") }
+        if elapsedMs < 2000 { return L10n.t("time_just_now") }
+        if elapsedMs < 60_000 { return L10n.t("time_seconds_ago", Int(elapsedMs / 1000)) }
+        return L10n.t("time_minutes_ago", Int(elapsedMs / 60_000))
     }
 }
 

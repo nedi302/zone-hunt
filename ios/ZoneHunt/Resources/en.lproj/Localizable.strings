@@ -27,6 +27,8 @@
 "chat_title" = "CHAT";
 "close" = "Close";
 "code_copied" = "Code copied";
+"coins.one" = "%1$d coin";
+"coins.other" = "%1$d coins";
 "connecting" = "Connecting …";
 "copy" = "Copy";
 "copy_code" = "Copy code";
@@ -112,8 +114,8 @@
 "error_code_invalid" = "Enter the 4-digit lobby code.";
 "error_connection" = "Connection to the game server failed. Check your internet and try again.";
 "error_connection_create" = "Connection to the game server failed. Check your internet and try again.";
+"error_connection_detail" = "Connection attempts: %1$@";
 "error_connection_join" = "Connection to the game server failed. Check your internet.";
-"error_connection_detail" = "Details: %@";
 "error_enter_catch" = "Please enter the 4-digit catch code.";
 "error_frozen" = "You are frozen and cannot act.";
 "error_game_started" = "This game has already started or ended.";
@@ -386,6 +388,8 @@
 "game_zone_now_prefix" = "NOW · %1$@";
 "hide" = "Hide";
 "hider" = "Hider";
+"hiders_count.one" = "%1$d hider";
+"hiders_count.other" = "%1$d hiders";
 "host" = "Host";
 "join_button" = "Join";
 "join_code_label" = "JOIN CODE";
@@ -615,6 +619,8 @@
 "ping_now" = "PING!";
 "player" = "Player";
 "player_name_hint" = "Your player name";
+"players_count.one" = "%1$d player";
+"players_count.other" = "%1$d players";
 "profile_calories" = "Calories burned";
 "profile_change_name" = "Change name on the home tab";
 "profile_distance" = "Total distance";

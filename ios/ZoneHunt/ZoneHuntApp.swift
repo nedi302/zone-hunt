@@ -24,7 +24,7 @@ struct RootView: View {
             case .home:
                 HomeView(client: client, location: location)
             case .lobby:
-                LobbyView(client: client)
+                LobbyView(client: client, location: location)
             case .game:
                 GameView(client: client, location: location)
             }
@@ -37,6 +37,12 @@ struct RootView: View {
                                       lng: latest.coordinate.longitude,
                                       accuracy: latest.horizontalAccuracy)
             }
+            client.onLocationStop = {
+                location.stop()
+            }
+            location.request()
+        }
+        .onChange(of: client.phase) { _ in
             location.request()
         }
     }

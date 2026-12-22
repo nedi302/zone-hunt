@@ -27,6 +27,8 @@
 "chat_title" = "CHAT";
 "close" = "Fermer";
 "code_copied" = "Code copié";
+"coins.one" = "%1$d pièce";
+"coins.other" = "%1$d pièces";
 "connecting" = "Connexion…";
 "copy" = "Copier";
 "copy_code" = "Copier le code";
@@ -112,8 +114,8 @@
 "error_code_invalid" = "Saisis le code de lobby à 4 chiffres.";
 "error_connection" = "Connexion au serveur impossible. Vérifie ta connexion internet et réessaie.";
 "error_connection_create" = "Connexion au serveur de jeu échouée. Vérifie ton internet et réessaie.";
+"error_connection_detail" = "Tentatives de connexion : %1$@";
 "error_connection_join" = "Connexion au serveur de jeu échouée. Vérifie ton internet.";
-"error_connection_detail" = "Détails : %@";
 "error_enter_catch" = "Saisis le code de capture à 4 chiffres.";
 "error_frozen" = "Tu es gelé et tu ne peux pas agir.";
 "error_game_started" = "Cette partie a déjà commencé ou est terminée.";
@@ -386,6 +388,8 @@
 "game_zone_now_prefix" = "MAINTENANT · %1$@";
 "hide" = "Masquer";
 "hider" = "Cacheur";
+"hiders_count.one" = "%1$d cacheur";
+"hiders_count.other" = "%1$d cacheurs";
 "host" = "Hôte";
 "join_button" = "Rejoindre";
 "join_code_label" = "CODE D’ACCÈS";
@@ -615,6 +619,8 @@
 "ping_now" = "PING !";
 "player" = "Joueur";
 "player_name_hint" = "Ton nom de joueur";
+"players_count.one" = "%1$d joueur";
+"players_count.other" = "%1$d joueurs";
 "profile_calories" = "Calories";
 "profile_change_name" = "Modifie le nom dans l’onglet Accueil";
 "profile_distance" = "Distance totale";

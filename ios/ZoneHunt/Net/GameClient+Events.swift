@@ -5,64 +5,58 @@ extension GameClient {
     // MARK: - Retained lobby document
 
     func handleLobbyPayload(_ text: String) {
+        if host { return }
         guard let object = JSON.decode(text) else { return }
         let snapshot = LobbySnapshot.from(object)
         guard snapshot.code == code, !snapshot.gameId.isEmpty else { return }
 
         if !joinRequested {
-            if snapshot.state != LobbySnapshot.stateLobby {
-                busy = false
-                fail(L10n.t("error_game_started"))
-                disconnectQuietly()
-                phase = .home
+            let age = AppTime.wallMs() - snapshot.updatedAt
+            if snapshot.state == LobbySnapshot.stateLobby && snapshot.updatedAt > 0 && age > 90_000 {
+                notifyError(L10n.t("error_lobby_inactive"))
                 return
             }
-            if snapshot.updatedAt > 0 && AppTime.wallMs() - snapshot.updatedAt > 90_000 {
-                busy = false
-                fail(L10n.t("error_lobby_inactive"))
-                disconnectQuietly()
-                phase = .home
+            if snapshot.state != LobbySnapshot.stateLobby {
+                notifyError(L10n.t("error_game_started"))
                 return
             }
             gameId = snapshot.gameId
             lobby = snapshot
             joinRequested = true
-            seedLiveFromLobby(snapshot)
             subscribe(eventTopic)
-            publishEvent("JOIN", extra: ["name": myName])
+            publishEvent("JOIN", extra: ["name": myName], qos: .qos1)
             return
         }
 
         if !admitted {
-            if snapshot.state == LobbySnapshot.stateLobby && snapshot.hasPlayer(playerId) {
-                admitted = true
-                joinTimeoutTimer?.invalidate()
-                joinTimeoutTimer = nil
-                lobby = snapshot
-                seedLiveFromLobby(snapshot)
-                busy = false
-                phase = .lobby
-                statusText = ""
-                refreshPlayers()
+            if snapshot.state == LobbySnapshot.stateLobby {
+                if snapshot.hasPlayer(playerId) {
+                    admitted = true
+                    joinTimeoutTimer?.invalidate()
+                    joinTimeoutTimer = nil
+                    gameId = snapshot.gameId
+                    lobby = snapshot
+                    seedLiveFromLobby(snapshot)
+                    busy = false
+                    statusText = ""
+                    phase = .lobby
+                    notifyLobbyChanged()
+                }
             } else if snapshot.state == LobbySnapshot.stateRunning {
-                busy = false
-                fail(L10n.t("error_started_before_join"))
-                disconnectQuietly()
-                phase = .home
+                notifyError(L10n.t("error_started_before_join"))
             } else if snapshot.state == LobbySnapshot.stateEnded {
-                busy = false
-                fail(L10n.t("error_lobby_closed"))
-                disconnectQuietly()
-                phase = .home
+                notifyError(L10n.t("error_lobby_closed"))
             }
             return
         }
 
-        guard snapshot.state == LobbySnapshot.stateLobby else { return }
-        lobby = snapshot
-        isHost = snapshot.hostId == playerId
-        seedLiveFromLobby(snapshot)
-        refreshPlayers()
+        if snapshot.state == LobbySnapshot.stateLobby {
+            lobby = snapshot
+            seedLiveFromLobby(snapshot)
+            notifyLobbyChanged()
+        } else if snapshot.state == LobbySnapshot.stateEnded && runtime == nil {
+            notifyError(L10n.t("error_lobby_closed"))
+        }
     }
 
     // MARK: - Event routing
@@ -72,11 +66,12 @@ extension GameClient {
         let sender = o.str("pid")
         switch type {
         case "JOIN":
-            handleJoinEvent(sender: sender, name: o.str("name", "Player"))
+            handleJoinEvent(sender: sender,
+                            name: o.str("name", L10n.t("game_player_name_placeholder")))
         case "LEAVE":
-            handleLeaveEvent(sender: sender, inGame: o.boolean("inGame"))
+            handleLeaveEvent(sender: sender, inGame: o.boolean("inGame", false))
         case "START":
-            handleStartEvent(o)
+            if !host { handleStartEvent(o) }
         case "HB":
             handleHeartbeat(sender: sender, o: o)
         case "PING":
@@ -85,28 +80,26 @@ extension GameClient {
             handleChatEvent(sender: sender, o: o)
         case "MEETUP":
             handleMeetupEvent(sender: sender, o: o)
+        case "SHOP":
+            handleShopUse(sender, o)
         case "CATCH":
-            if sender != playerId {
-                applyCatch(sender: sender, victimId: o.str("victimId"),
-                           sinceHuntMs: o.int64("sinceHuntMs"))
-            }
+            handleCatchEvent(sender: sender, victimId: o.str("victimId"),
+                             sinceHuntMs: o.int64("sinceHuntMs", 0))
         case "KILL":
-            if sender != playerId {
-                handleKillEvent(killerId: o.str("killerId", sender),
-                                victimId: o.str("victimId"))
-            }
+            handleAssassinKillEvent(killerId: o.str("killerId", sender),
+                                    victimId: o.str("victimId"))
         case "THAW":
-            handleThawEvent(victimId: o.str("victimId"))
+            handleThawEvent(victimId: o.str("victimId"), byId: o.str("byId", sender))
         case "TARGETS":
             handleTargetsEvent(o)
         case "OUT":
-            handleOutEvent(victimId: o.str("victimId"), reason: o.str("reason", "ZONE"))
+            handleElimination(sender: sender, victimId: o.str("victimId"),
+                              reason: o.str("reason", "ZONE"))
         case "END":
             handleEndEvent(reason: o.str("reason", "ENDE"), winner: o.str("winner"))
         case "LOBBY_CLOSED":
-            if runtime == nil && phase != .home {
-                fail(L10n.t("error_host_closed"))
-                resetToHome()
+            if runtime == nil {
+                notifyError(L10n.t("error_host_closed"))
             }
         default:
             break
@@ -116,45 +109,59 @@ extension GameClient {
     // MARK: - Lobby events
 
     func handleJoinEvent(sender: String, name: String) {
-        guard host, var snapshot = lobby, snapshot.state == LobbySnapshot.stateLobby else { return }
+        guard host, var snapshot = lobby,
+              snapshot.state == LobbySnapshot.stateLobby else { return }
         guard !sender.isEmpty, sender != playerId, !snapshot.hasPlayer(sender) else { return }
         guard snapshot.players.count < GameSettings.maxPlayers else { return }
         var player = Player()
         player.id = sender
         player.name = cleanName(name)
         snapshot.players.append(player)
-        if snapshot.settings.isAssassin {
-            for index in snapshot.players.indices { snapshot.players[index].targetId = "" }
+        if isAssassinLobbyLocked(snapshot) {
+            clearAssassinTargetsLocked(&snapshot)
         }
         snapshot.updatedAt = AppTime.wallMs()
         lobby = snapshot
-        livePlayers[sender] = player
         publishLobby(snapshot, retained: true)
-        refreshPlayers()
+        notifyLobbyChanged()
     }
 
     func handleLeaveEvent(sender: String, inGame: Bool) {
         guard host else { return }
-        guard var snapshot = lobby else { return }
-        if !inGame && snapshot.state == LobbySnapshot.stateLobby {
+        if !inGame, var snapshot = lobby,
+           snapshot.state == LobbySnapshot.stateLobby {
             snapshot.players.removeAll { $0.id == sender }
-            var ids = snapshot.seekerIds
-            ids.removeAll { $0 == sender }
-            snapshot.seekerIds = ids
-            if ids.isEmpty { snapshot.seekerMode = "RANDOM" }
+            var selected = snapshot.seekerIds
+            if selected.contains(sender) {
+                selected.removeAll { $0 == sender }
+                snapshot.setSeekerIds(selected)
+                snapshot.seekerMode = selected.isEmpty ? "RANDOM" : "PLAYER"
+            }
+            if isAssassinLobbyLocked(snapshot) {
+                clearAssassinTargetsLocked(&snapshot)
+            }
             snapshot.updatedAt = AppTime.wallMs()
             lobby = snapshot
-            livePlayers[sender] = nil
             publishLobby(snapshot, retained: true)
-            refreshPlayers()
+            notifyLobbyChanged()
             return
         }
-        if runtime != nil, !(runtime?.ended ?? true) {
-            handleOutEvent(victimId: sender, reason: "VERLASSEN")
+        guard let rt = runtime, !rt.ended, var left = livePlayers[sender] else { return }
+        if left.alive {
+            left.alive = false
+            left.eliminatedReason = "VERLASSEN"
+            livePlayers[sender] = left
         }
+        if rt.lobby.settings.isAssassin {
+            _ = repairAssassinTargets()
+            publishAssassinTargets()
+        }
+        publishEvent("OUT", extra: ["victimId": left.id, "reason": "VERLASSEN"], qos: .qos1)
+        notifyPlayersChanged()
+        hostCheckEnd()
     }
 
-    // MARK: - Start
+    // MARK: - Start (guest)
 
     func handleStartEvent(_ o: [String: Any]) {
         guard runtime == nil else { return }
@@ -163,131 +170,121 @@ extension GameClient {
         let lat = o.dbl("centerLat", .nan)
         let lng = o.dbl("centerLng", .nan)
         guard !lat.isNaN, !lng.isNaN else { return }
-        gameId = snapshot.gameId
+
+        if !snapshot.gameId.isEmpty { gameId = snapshot.gameId }
         lobby = snapshot
         livePlayers = [:]
-        for player in snapshot.players { livePlayers[player.id] = player }
         pingSnapshot = []
+        for player in snapshot.players {
+            livePlayers[player.id] = player
+        }
+        if let me = livePlayers[playerId], me.isHider {
+            generateCatchCodeIfNeeded()
+        } else {
+            myCatchCode = ""
+            myCatchHash = ""
+        }
+        resetRoundStats()
+        resetShopState()
+        let rt = GameRuntime(lobby: snapshot, centerLat: lat, centerLng: lng,
+                             startedUptimeMs: AppTime.nowMs())
+        runtime = rt
+        startReplay(snapshot, rt)
+        resetChat()
+        huntStartNotified = false
+        lastZonePercent = 100
         lastPingAtMs = 0
         outsideSinceMs = 0
         zoneWarningSeconds = 0
-        iceHoldStart = [:]
-        chatMessages = []
-        chatIds = []
-        keepaliveTimer?.invalidate()
-        keepaliveTimer = nil
-        matchMeetup(active: false, endsAt: 0, starterId: "", starterName: "")
-        generateCatchCodeIfNeeded()
-        isHost = snapshot.hostId == playerId
-        host = isHost
-        refreshPlayers()
-        runtime = GameRuntime(lobby: snapshot, centerLat: lat, centerLng: lng,
-                             startedUptimeMs: AppTime.nowMs())
-        phase = .game
-        startGameTimers()
+        meetupActive = false
+        meetupRemainingMs = 0
+        startHeartbeat()
+        startPhaseWatchers(rt)
+        notifyGameStarted()
     }
 
     // MARK: - Heartbeats
 
     func handleHeartbeat(sender: String, o: [String: Any]) {
-        guard let rt = runtime, !sender.isEmpty else { return }
-        if rt.ended && !rt.isMeetupActive { return }
+        guard let rt = runtime, !sender.isEmpty,
+              !(rt.ended && !rt.isMeetupActive) else { return }
         guard var player = livePlayers[sender] else { return }
         var becameOut = false
         var stateChanged = false
         player.lastSeenElapsed = AppTime.nowMs()
         player.connected = true
         if o.has("lat") && o.has("lng") {
-            player.lat = o.dbl("lat")
-            player.lng = o.dbl("lng")
-            player.accuracy = o.dbl("acc")
+            let lat = o.dbl("lat")
+            let lng = o.dbl("lng")
+            player.lat = lat
+            player.lng = lng
+            player.accuracy = o.dbl("acc", 0)
             player.hasLocation = true
+            if sender != playerId && !rt.ended {
+                recordReplaySample(sender, rt.elapsedMs, lat, lng)
+            }
         }
-        if !rt.ended {
-            let hash = o.str("hash")
-            if !hash.isEmpty { player.catchHash = hash }
-
-            let infected = o.boolean("infected", player.infected)
-            if infected != player.infected {
-                player.infected = infected
-                stateChanged = true
+        if rt.ended {
+            // During the post-round live map only positions matter. The
+            // final roles and elimination state stay frozen.
+            livePlayers[sender] = player
+            refreshPlayers()
+            return
+        }
+        let hash = o.str("hash")
+        if !hash.isEmpty {
+            player.catchHash = hash
+        }
+        let infected = o.boolean("infected", player.infected)
+        if infected != player.infected {
+            player.infected = infected
+            stateChanged = true
+        }
+        let frozen = o.boolean("frozen", player.frozen)
+        if frozen != player.frozen {
+            player.frozen = frozen
+            if frozen {
+                player.frozenSinceHuntMs = o.int64("frozenSince", rt.huntingElapsedMs)
+            } else {
+                player.frozenSinceHuntMs = 0
             }
-            if o.has("infectedAt") {
-                player.infectedAtHuntMs = o.int64("infectedAt", player.infectedAtHuntMs)
-            }
-
-            let frozen = o.boolean("frozen", player.frozen)
-            if frozen != player.frozen {
-                player.frozen = frozen
-                player.frozenSinceHuntMs = frozen
-                    ? o.int64("frozenSince", rt.huntingElapsedMs)
-                    : 0
-                stateChanged = true
-            } else if frozen && o.has("frozenSince") {
-                player.frozenSinceHuntMs = o.int64("frozenSince", player.frozenSinceHuntMs)
-            }
-
-            let kills = o.int("kills", player.kills)
-            if kills != player.kills {
-                player.kills = kills
-                stateChanged = true
-            }
-            if player.alive && !o.boolean("alive", true) {
-                player.alive = false
-                player.eliminatedReason = "AUSGESCHIEDEN"
-                becameOut = true
-            }
-            if !player.alive && player.eliminatedReason.isEmpty {
-                player.eliminatedReason = "AUSGESCHIEDEN"
-            }
+            stateChanged = true
+        } else if frozen && o.has("frozenSince") {
+            player.frozenSinceHuntMs = o.int64("frozenSince", player.frozenSinceHuntMs)
+        }
+        let kills = o.int("kills", player.kills)
+        if kills != player.kills {
+            player.kills = kills
+            stateChanged = true
+        }
+        if o.has("infectedAt") {
+            player.infectedAtHuntMs = o.int64("infectedAt", player.infectedAtHuntMs)
+        }
+        if player.alive && !o.boolean("alive", true) {
+            player.alive = false
+            player.eliminatedReason = "AUSGESCHIEDEN"
+            becameOut = true
+        }
+        if !player.alive && player.eliminatedReason.isEmpty {
+            player.eliminatedReason = "AUSGESCHIEDEN"
         }
         livePlayers[sender] = player
-        if sender == playerId && player.hasLocation {
-            lastLocation = (player.lat, player.lng, player.accuracy)
-        }
-        refreshPlayers()
-        if !rt.ended && (becameOut || stateChanged) {
+        if becameOut || stateChanged {
             if rt.lobby.settings.isAssassin {
                 let repaired = repairAssassinTargets()
                 if repaired && host {
                     publishAssassinTargets()
                 }
             }
-            if host { hostCheckEnd() }
+            notifyPlayersChanged()
         }
+        if host && (becameOut || stateChanged) {
+            hostCheckEnd()
+        }
+        refreshPlayers()
     }
 
     // MARK: - Chat
-
-    func sendChat(_ rawText: String, teamOnly: Bool) -> Bool {
-        guard runtime != nil, connected, let me = livePlayers[playerId] else { return false }
-        var text = rawText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !text.isEmpty else { return false }
-        if text.count > 300 { text = String(text.prefix(300)) }
-        var message = ChatMessage()
-        message.id = UUID().uuidString
-        message.senderId = playerId
-        message.senderName = me.name
-        message.role = me.teamKey
-        message.scope = teamOnly ? ChatMessage.scopeTeam : ChatMessage.scopeAll
-        message.text = text
-        message.timestamp = AppTime.wallMs()
-        addChat(message)
-        var extra = message.json
-        extra.removeValue(forKey: "senderId")
-        publishEvent("CHAT", extra: extra)
-        return true
-    }
-
-    func addChat(_ message: ChatMessage) {
-        guard !message.text.isEmpty, !message.id.isEmpty else { return }
-        guard !chatIds.contains(message.id) else { return }
-        chatIds.insert(message.id)
-        chatMessages.append(message)
-        if chatMessages.count > 250 {
-            chatMessages.removeFirst(chatMessages.count - 250)
-        }
-    }
 
     func handleChatEvent(sender: String, o: [String: Any]) {
         guard runtime != nil else { return }
@@ -295,16 +292,22 @@ extension GameClient {
         let msgId = o.str("msgId")
         let senderId = o.str("senderId", sender)
         guard !text.isEmpty, !msgId.isEmpty, !senderId.isEmpty else { return }
-        if text.count > 300 { text = String(text.prefix(300)) }
-        let scope = o.str("scope") == ChatMessage.scopeTeam ? ChatMessage.scopeTeam : ChatMessage.scopeAll
+        if text.utf16.count > 300 {
+            let units = Array(text.utf16.prefix(300))
+            text = String(decoding: units, as: UTF16.self)
+        }
+        let scope = o.str("scope") == ChatMessage.scopeTeam
+            ? ChatMessage.scopeTeam : ChatMessage.scopeAll
         var role = o.str("role")
-        var senderName = o.str("name", "Player")
-        if let player = livePlayers[senderId] {
-            role = player.teamKey
-            if !player.name.isEmpty { senderName = player.name }
+        var senderName = o.str("name", L10n.t("game_player_name_placeholder"))
+        if let p = livePlayers[senderId] {
+            role = p.teamKey
+            if !p.name.isEmpty {
+                senderName = p.name
+            }
         }
         if scope == ChatMessage.scopeTeam {
-            guard let me = livePlayers[playerId], me.teamKey == role else { return }
+            guard let current = me, current.teamKey == role else { return }
         }
         var message = ChatMessage()
         message.id = msgId
@@ -319,41 +322,18 @@ extension GameClient {
 
     // MARK: - Meetup
 
-    func startMeetup() {
-        guard let rt = runtime, rt.ended else {
-            fail(L10n.t("game_meetup_not_ended"))
-            return
-        }
-        guard connected else {
-            fail(L10n.t("error_no_connection"))
-            return
-        }
-        if rt.isMeetupActive { return }
-        let endsAt = AppTime.wallMs() + 5 * 60_000
-        matchMeetup(active: true, endsAt: endsAt, starterId: playerId, starterName: myName)
-        publishEvent("MEETUP", extra: [
-            "active": true,
-            "durationMs": 5 * 60_000,
-            "endsAt": endsAt,
-            "starterId": playerId,
-            "starterName": myName
-        ])
-    }
-
-    func endMeetupAsHost() {
-        guard host, let rt = runtime, rt.meetupActive else { return }
-        matchMeetup(active: false, endsAt: 0, starterId: "", starterName: "")
-        publishEvent("MEETUP", extra: ["active": false, "durationMs": 5 * 60_000])
-    }
-
     func handleMeetupEvent(sender: String, o: [String: Any]) {
-        guard let rt = runtime, rt.ended else { return }
-        let active = o.boolean("active")
+        guard let rt = runtime, rt.ended, !sender.isEmpty else { return }
+        let active = o.boolean("active", false)
         if !active {
             let hostId = rt.lobby.hostId
-            guard sender == hostId else { return }
-            matchMeetup(active: false, endsAt: 0, starterId: "", starterName: "")
-            refreshPlayers()
+            guard !hostId.isEmpty, hostId == sender else { return }
+            let wasActive = rt.meetupActive
+            rt.clearMeetup()
+            if wasActive {
+                stopMeetupRuntime()
+                notifyPlayersChanged()
+            }
             return
         }
         let now = AppTime.wallMs()
@@ -363,11 +343,11 @@ extension GameClient {
             endsAt = now + duration
         }
         if !rt.meetupActive {
-            matchMeetup(active: true, endsAt: endsAt,
-                        starterId: o.str("starterId", sender),
-                        starterName: o.str("starterName"))
-            publishHeartbeat()
-            refreshPlayers()
+            rt.meetupActive = true
+            rt.meetupEndsAtWallMs = endsAt
+            rt.meetupStarterId = o.str("starterId", sender)
+            rt.meetupStarterName = o.str("starterName")
+            startMeetupRuntime()
         }
     }
 
@@ -383,88 +363,80 @@ extension GameClient {
             snapshot.updatedAt = AppTime.wallMs()
             lobby = snapshot
         }
-        stopGameTimers()
-        keepaliveTimer?.invalidate()
-        keepaliveTimer = nil
-        matchMeetup(active: false, endsAt: 0, starterId: "", starterName: "")
-        refreshPlayers()
+        stopHeartbeat()
+        stopPhaseWatchers()
+        _ = finalizeReplay(reason: reason, winner: winner)
+        notifyGameEnded(reason: reason, winner: winner)
     }
 
-    func finishHostTimeUp(_ rt: GameRuntime) {
-        guard host, !rt.ended else { return }
-        let settings = rt.lobby.settings
-        if settings.isZombie {
-            finishHostGame(reason: "ZEIT_ZOMBIE",
-                           winner: aliveCount { $0.isSurvivor } > 0 ? "SURVIVORS" : "ZOMBIES")
-        } else if settings.isIce {
-            finishHostGame(reason: "ZEIT_EIS",
-                           winner: activeHiderCount() > 0 ? "HIDERS" : "ICE")
-        } else if settings.isAssassin {
-            let leader = leadingAssassin()
-            finishHostGame(reason: "ZEIT_ATTENTAETER",
-                           winner: leader.isEmpty ? "" : "ASSASSIN:" + leader)
-        } else {
-            finishHostGame(reason: "ZEIT",
-                           winner: aliveCount { $0.isHider } > 0 ? "HIDERS" : "SEEKER")
-        }
+    // MARK: - Leaving / shutdown
+
+    func leaveSession() {
+        leaveCurrentSession()
     }
 
-    func finishHostGame(reason: String, winner: String) {
-        guard host, let rt = runtime, !rt.ended else { return }
-        rt.ended = true
-        rt.endReason = reason
-        rt.winner = winner
-        stopGameTimers()
-        keepaliveTimer?.invalidate()
-        keepaliveTimer = nil
-        var endedSnapshot = lobby ?? rt.lobby
-        endedSnapshot.state = LobbySnapshot.stateEnded
-        endedSnapshot.updatedAt = AppTime.wallMs()
-        lobby = endedSnapshot
-        // Android publishes END before the retained lobby document so guests
-        // freeze their result screen first and the lobby update cannot race it.
-        publishEvent("END", extra: ["reason": reason, "winner": winner])
-        publishLobby(endedSnapshot, retained: true)
-        refreshPlayers()
-    }
-
-    func hostCheckEnd() {
-        guard host, let rt = runtime, !rt.ended else { return }
-        let settings = rt.lobby.settings
-        if settings.isZombie {
-            if aliveCount({ $0.isZombie }) == 0 {
-                finishHostGame(reason: "ZOMBIES_RAUS", winner: "SURVIVORS")
-            } else if aliveCount({ $0.isSurvivor }) == 0 {
-                finishHostGame(reason: "ALLE_INFIZIERT", winner: "ZOMBIES")
-            }
+    func leaveCurrentSession() {
+        if !activeSession && mqtt == nil {
+            shutdown()
             return
         }
-        if settings.isIce {
-            if aliveCount({ $0.isSeeker }) == 0 {
-                finishHostGame(reason: "SUCHER_RAUS", winner: "HIDERS")
-            } else if activeHiderCount() == 0 {
-                finishHostGame(reason: "ALLE_EINGEFROREN", winner: "ICE")
+        let wasHost = host
+        let rt = runtime
+        let runningGame = rt != nil && !(rt?.ended ?? false)
+        let inGame = rt != nil
+        var ended: LobbySnapshot?
+        if wasHost, var snapshot = lobby {
+            snapshot.state = LobbySnapshot.stateEnded
+            snapshot.updatedAt = AppTime.wallMs()
+            lobby = snapshot
+            ended = snapshot
+        }
+        if rt != nil {
+            _ = finalizeReplay(reason: wasHost ? "HOST_BEENDET" : "VERLASSEN", winner: "")
+        }
+        activeSession = false
+        generation += 1
+        stopSessionTimers()
+        onLocationStop?()
+        if connected, mqtt != nil {
+            if wasHost {
+                if let snapshot = ended {
+                    publishLobby(snapshot, retained: true)
+                }
+                if runningGame {
+                    publishEvent("END", extra: ["reason": "HOST_BEENDET", "winner": ""],
+                                 qos: .qos1)
+                } else {
+                    publishEvent("LOBBY_CLOSED", extra: [:], qos: .qos1)
+                }
+            } else {
+                publishEvent("LEAVE", extra: ["inGame": inGame], qos: .qos1)
             }
-            return
         }
-        if settings.isAssassin {
-            let assassins = alivePlayers().filter { $0.isAssassin }
-            if assassins.count <= 1 {
-                let winner = assassins.count == 1 ? "ASSASSIN:" + assassins[0].id : ""
-                finishHostGame(reason: "LETZTER_ATTENTAETER", winner: winner)
-            }
-            return
-        }
-        let seekers = aliveCount { $0.isSeeker }
-        let hiders = aliveCount { $0.isHider }
-        if seekers == 0 {
-            finishHostGame(reason: "SUCHER_RAUS", winner: "HIDERS")
-        } else if hiders == 0 {
-            finishHostGame(reason: "ALLE_RAUS", winner: "SEEKER")
-        }
+        retireMQTT()
+        resetToHome()
     }
 
-    // MARK: - Counts
+    func shutdown() {
+        generation += 1
+        activeSession = false
+        stopSessionTimers()
+        onLocationStop?()
+        disconnectQuietly()
+        resetToHome()
+    }
+
+    func stopSessionTimers() {
+        stopHostTimers()
+        stopHostKeepalive()
+        stopPhaseWatchers()
+        stopMeetupWatch()
+        stopHeartbeat()
+        joinTimeoutTimer?.invalidate()
+        joinTimeoutTimer = nil
+    }
+
+    // MARK: - Compatibility helpers
 
     func alivePlayers() -> [Player] {
         return livePlayers.values.filter { $0.alive }
@@ -476,12 +448,5 @@ extension GameClient {
 
     func activeHiderCount() -> Int {
         return livePlayers.values.filter { $0.alive && $0.isSurvivor && !$0.frozen }.count
-    }
-
-    func leadingAssassin() -> String {
-        let alive = alivePlayers().filter { $0.isAssassin }
-        if alive.isEmpty { return "" }
-        let sorted = alive.sorted { $0.kills > $1.kills }
-        return sorted[0].id
     }
 }
