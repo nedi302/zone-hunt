@@ -753,8 +753,6 @@ struct HomeView: View {
 
                 languageCard
                     .padding(.top, 20)
-                appearanceCard
-                    .padding(.top, 12)
                 aboutCard
                     .padding(.top, 12)
             }
@@ -812,19 +810,6 @@ struct HomeView: View {
             Text(L10n.t("settings_language_note"))
                 .font(.system(size: 11, weight: .medium, design: .rounded))
                 .foregroundColor(Theme.textSecondary)
-                .padding(.top, 10)
-        }
-        .padding(18)
-        .cardStyle()
-    }
-
-    private var appearanceCard: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            SectionTitle(text: L10n.t("settings_appearance"))
-            Text(L10n.t("settings_appearance_desc"))
-                .font(.system(size: 12, weight: .medium, design: .rounded))
-                .foregroundColor(Theme.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 10)
         }
         .padding(18)

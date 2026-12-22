@@ -726,8 +726,6 @@
 "seeker" = "Sucher";
 "settings_about" = "Über Zone Hunt";
 "settings_about_desc" = "Zone Hunt läuft ohne eigenen Server: Karte, GPS und Echtzeitverbindung laufen auf deinem Handy.";
-"settings_appearance" = "Darstellung";
-"settings_appearance_desc" = "Zone Hunt nutzt ein dunkles Glas-Design mit transparenten Flächen und kontrastreichen Bedienelementen.";
 "settings_kicker" = "EINSTELLUNGEN";
 "settings_language" = "Sprache";
 "settings_language_desc" = "Wähle die Sprache der App. „Systemsprache“ folgt deinem Gerät.";
