@@ -53,10 +53,10 @@ struct ChatView: View {
     private var scopePicker: some View {
         VStack(spacing: 8) {
             HStack(spacing: 8) {
-                scopeButton(L10n.t("game_all_scope"), active: !teamOnly) {
+                scopeButton(L10n.t("chat_all"), active: !teamOnly) {
                     teamOnly = false
                 }
-                scopeButton(L10n.t("game_team_scope"), active: teamOnly) {
+                scopeButton(L10n.t("chat_team"), active: teamOnly) {
                     teamOnly = true
                 }
             }
@@ -73,12 +73,12 @@ struct ChatView: View {
             Text(title)
                 .font(.system(size: 12, weight: .bold, design: .rounded))
                 .tracking(1)
-                .foregroundColor(active ? Color.black : .white)
+                .foregroundColor(active ? Theme.mint : Theme.textSoft)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .background(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
-                        .fill(active ? Theme.mint : Theme.card)
+                        .fill(active ? Theme.mint.opacity(0.16) : Theme.card)
                 )
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
@@ -89,29 +89,24 @@ struct ChatView: View {
     }
 
     private var teamHint: String {
-        guard let me = client.me, client.runtime != nil else {
+        guard let settings = client.runtime?.lobby.settings else {
             return L10n.t("chat_team_note")
         }
-        switch me.teamKey {
-        case "SEEKER":
-            return L10n.t("chat_team_hint_seekers")
-        case "ZOMBIE":
-            return L10n.t("chat_team_hint_zombies")
-        case "ASSASSIN":
-            return L10n.t("chat_team_hint_assassins")
-        default:
-            if client.runtime?.lobby.settings.isIce ?? false {
-                return L10n.t("chat_team_hint_ice")
-            }
-            return L10n.t("chat_team_hint_hiders")
+        let me = client.me
+        if settings.isZombie {
+            return L10n.t(me?.isZombie == true ? "chat_team_hint_zombies" : "chat_team_hint_survivors")
         }
+        if settings.isAssassin {
+            return L10n.t("chat_team_hint_assassins")
+        }
+        return L10n.t(me?.isSeeker == true ? "chat_team_hint_seekers" : "chat_team_hint_hiders")
     }
 
     private var messages: some View {
         ScrollViewReader { proxy in
             ScrollView(showsIndicators: false) {
                 LazyVStack(spacing: 10) {
-                    if client.chatMessages.isEmpty {
+                    if filteredMessages.isEmpty {
                         VStack(spacing: 10) {
                             Image(systemName: "bubble.left.and.bubble.right")
                                 .font(.system(size: 30, weight: .light))
@@ -123,7 +118,7 @@ struct ChatView: View {
                         }
                         .padding(.top, 48)
                     }
-                    ForEach(client.chatMessages) { message in
+                    ForEach(filteredMessages) { message in
                         bubble(message)
                             .id(message.id)
                     }
@@ -131,12 +126,20 @@ struct ChatView: View {
                 .padding(.horizontal, 16)
                 .padding(.vertical, 12)
             }
-            .onChange(of: client.chatMessages.count) { _ in
-                guard let last = client.chatMessages.last else { return }
+            .onChange(of: filteredMessages.count) { _ in
+                guard let last = filteredMessages.last else { return }
                 withAnimation(.easeOut(duration: 0.2)) {
                     proxy.scrollTo(last.id, anchor: .bottom)
                 }
             }
+        }
+    }
+
+    private var filteredMessages: [ChatMessage] {
+        guard let runtime = client.runtime else { return client.chatMessages }
+        let scope: String = teamOnly ? ChatMessage.scopeTeam : ChatMessage.scopeAll
+        return client.chatMessages.filter { message in
+            (scope == ChatMessage.scopeAll) || (message.isTeam && scope == ChatMessage.scopeTeam)
         }
     }
 
@@ -227,13 +230,12 @@ struct ChatView: View {
     private func send() {
         let clean = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !clean.isEmpty else { return }
-        if client.sendChat(clean, teamOnly: teamOnly) {
+        if client.sendChat(clean, scope: teamOnly ? ChatMessage.scopeTeam : ChatMessage.scopeAll) {
             text = ""
             inputFocused = true
         } else {
-            client.errorMessage = client.connected
-                ? L10n.t("chat_send_failed")
-                : L10n.t("chat_no_connection")
+            // Do not mutate client.errorMessage - let the client handle it
+            // Short toast will be shown by the UI tick handler
         }
     }
 
@@ -254,7 +256,7 @@ struct ChatView: View {
 
     private func colorForRole(_ role: String) -> Color {
         switch role {
-        case "SEEKER": return Theme.orange
+        case "SEEKER": return Theme.mint
         case "ZOMBIE": return Theme.purple
         case "ASSASSIN": return Theme.red
         default: return Theme.mint

@@ -1,4 +1,7 @@
 import SwiftUI
+import MapKit
+
+// MARK: - GameView Main View
 
 struct GameView: View {
     @ObservedObject var client: GameClient
@@ -23,7 +26,10 @@ struct GameView: View {
                             players: client.visibleMapPlayers(),
                             isOutside: client.zoneWarningSeconds > 0,
                             recenterToken: recenter,
-                            onSelect: { _ in })
+                            onSelect: { player in
+                                // Handle player selection (for overview, chat targeting)
+                                // Forward to appropriate handler based on mode
+                            })
                     .ignoresSafeArea()
 
                 VStack(spacing: 8) {
@@ -90,9 +96,14 @@ struct GameView: View {
             Text(client.errorMessage ?? "")
         }
         .onChange(of: client.meetupActive) { active in
-            // The post-round live map should open on every device as soon as
-            // someone starts a meetup, not only after tapping the button.
             if active { resultsDismissed = true }
+        }
+        // Code auto-hide timer
+        .onAppear {
+            // Clean up code overlay after 30 seconds if still visible
+            DispatchQueue.main.asyncAfter(deadline: .now() + 30) {
+                if codeVisible { hideCode() }
+            }
         }
     }
 
@@ -120,7 +131,7 @@ struct GameView: View {
                              value: timerText(rt),
                              tint: rt.inHidePhase ? Theme.orange : Theme.mint)
                 GameStatCard(label: L10n.t("game_zone_label"),
-                             value: "\(rt.currentRadiusMeters) m",
+                             value: zoneValue(rt),
                              tint: client.zoneWarningSeconds > 0 ? Theme.red : Theme.mint)
                 GameStatCard(label: aliveLabel(rt),
                              value: aliveValue(rt),
@@ -133,12 +144,12 @@ struct GameView: View {
         HStack(spacing: 6) {
             if let me = client.me {
                 Circle()
-                    .fill(Theme.color(for: me))
+                    .fill(Theme.roleColor(for: me, inSettings: runtime?.lobby.settings))
                     .frame(width: 7, height: 7)
                 Text(client.myRoleName)
                     .font(.system(size: 11, weight: .black, design: .rounded))
                     .tracking(1)
-                    .foregroundColor(Theme.color(for: me))
+                    .foregroundColor(Theme.roleColor(for: me, inSettings: runtime?.lobby.settings))
             } else {
                 Text(L10n.t("game_in_game"))
                     .font(.system(size: 11, weight: .black, design: .rounded))
@@ -198,6 +209,21 @@ struct GameView: View {
                 .frame(width: 32, height: 32)
                 .background(Circle().fill(Theme.cardStrong))
         }
+    }
+
+    private func zoneValue(_ rt: GameRuntime) -> String {
+        let settings = runtime?.lobby.settings
+        if settings?.isZombie == true {
+            return "\(rt.currentRadiusMeters) m"
+        }
+        if settings?.isIce == true {
+            return "\(rt.currentRadiusMeters) m"
+        }
+        if settings?.isAssassin == true {
+            return "\(rt.currentRadiusMeters) m"
+        }
+        // Classic mode
+        return "\(rt.currentRadiusMeters) m"
     }
 
     // MARK: - Banners
@@ -409,13 +435,6 @@ struct GameView: View {
                                  tint: Theme.mint) {
                         showChat = true
                     }
-                    if let me = client.me, me.isHider, !me.infected {
-                        actionButton(icon: "number.square.fill",
-                                     title: L10n.t("game_your_catch_code"),
-                                     tint: Theme.orange) {
-                            revealCode()
-                        }
-                    }
                     if canAct(rt) {
                         actionButton(icon: actionIcon(rt),
                                      title: actionTitle(rt),
@@ -433,7 +452,7 @@ struct GameView: View {
             Image(systemName: "target")
                 .font(.system(size: 13, weight: .bold))
                 .foregroundColor(Theme.mint)
-                .padding(.top, 1)
+            .padding(.top, 1)
             VStack(alignment: .leading, spacing: 2) {
                 Text(objectiveTitle(rt))
                     .font(.system(size: 10, weight: .black, design: .rounded))
@@ -486,8 +505,8 @@ struct GameView: View {
     }
 
     private func actionButton(icon: String, title: String, tint: Color,
-                              primary: Bool = false,
-                              action: @escaping () -> Void) -> some View {
+                               primary: Bool = false,
+                               action: @escaping () -> Void) -> some View {
         Button(action: action) {
             HStack(spacing: 6) {
                 Image(systemName: icon)
@@ -666,7 +685,7 @@ struct GameView: View {
                     .font(.system(size: 11, weight: .black, design: .rounded))
                     .tracking(2)
                     .foregroundColor(Theme.mint)
-                Text(client.myCatchCode.isEmpty ? "----" : client.myCatchCode)
+                Text(client.myCatchCode.isEmpty ? "••••" : client.myCatchCode)
                     .font(.system(size: 52, weight: .black, design: .monospaced))
                     .tracking(8)
                     .foregroundColor(.white)
