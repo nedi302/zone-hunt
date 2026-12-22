@@ -531,7 +531,7 @@
 "main_donate" = "Apoyar Zone Hunt";
 "main_donate_desc" = "Donar con Revolut";
 "main_donate_failed" = "No se pudo abrir la página de donaciones.";
-"main_footer" = "Mapas de OpenStreetMap · MQTT en tiempo real · Hecho para el exterior";
+"main_footer" = "Mapas de Apple · MQTT en tiempo real · Hecho para el exterior";
 "main_footnote" = "Sin cuenta. Sin registro. Solo al aire libre.";
 "main_gps" = "GPS";
 "main_hero_kicker" = "GPS / HIDE & SEEK";
@@ -660,7 +660,7 @@
 "random" = "Aleatorio";
 "remaining" = "Restantes";
 "replay_aborted" = "Cancelada";
-"replay_attribution" = "© OpenStreetMap";
+"replay_attribution" = "© Apple Mapas";
 "replay_date_unknown" = "Fecha desconocida";
 "replay_delete_desc" = "Eliminar repetición";
 "replay_delete_failed" = "No se pudo eliminar la repetición.";
