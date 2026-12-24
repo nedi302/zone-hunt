@@ -1,34 +1,57 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ink">#07120C</color>
-    <color name="bg">#0B1610</color>
-    <color name="surface">#122019</color>
-    <color name="surface_2">#182A20</color>
-    <color name="surface_3">#20372A</color>
-    <color name="line">#2A4436</color>
-    <color name="line_soft">#1D3327</color>
+    <!-- Neutral dark glass palette -->
+    <color name="ink">#08080A</color>
+    <color name="bg">#050506</color>
+    <color name="surface">#0C0C0E</color>
+    <color name="surface_2">#111114</color>
+    <color name="surface_3">#18181C</color>
+    <color name="surface_container_lowest">#020203</color>
+    <color name="surface_container_low">#08080A</color>
+    <color name="surface_container">#0E0E11</color>
+    <color name="surface_container_high">#151519</color>
+    <color name="surface_container_highest">#1E1E23</color>
+    <color name="line">#2C2C33</color>
+    <color name="line_soft">#1C1C21</color>
 
-    <color name="lime">#D7FF5F</color>
-    <color name="lime_dim">#A9CE45</color>
-    <color name="lime_soft">#2B3B16</color>
-    <color name="mint">#5DE8B6</color>
-    <color name="mint_soft">#123A2B</color>
-    <color name="orange">#FF8B4C</color>
-    <color name="orange_soft">#3A2416</color>
-    <color name="red">#FF5E6C</color>
-    <color name="red_soft">#3A1820</color>
-    <color name="blue">#63B9FF</color>
-    <color name="blue_soft">#163248</color>
+    <!-- The old brand colour names are kept so gameplay role colours keep
+         working. Lime is now the neutral, near-white UI accent. -->
+    <color name="lime">#ECECF1</color>
+    <color name="lime_dim">#C7C7CE</color>
+    <color name="lime_soft">#26262C</color>
+    <color name="mint">#76E6C0</color>
+    <color name="mint_soft">#14332A</color>
+    <color name="orange">#FF9A5C</color>
+    <color name="orange_soft">#3B2417</color>
+    <color name="red">#FF6D79</color>
+    <color name="red_soft">#3B1920</color>
+    <color name="blue">#82BFFF</color>
+    <color name="blue_soft">#182B42</color>
 
-    <color name="text">#F5F9F4</color>
-    <color name="text_soft">#C5D2C8</color>
-    <color name="muted">#8FA398</color>
+    <color name="text">#F7F7F9</color>
+    <color name="text_soft">#B9B9C2</color>
+    <color name="muted">#85858F</color>
+    <color name="on_primary_container">#F5F5F7</color>
+    <color name="on_secondary_container">#CFFCEF</color>
+    <color name="on_tertiary_container">#FFE1CD</color>
+    <color name="on_error_container">#FFDCE0</color>
+    <color name="surface_inverse">#F2F2F4</color>
+    <color name="on_surface_inverse">#08080A</color>
+    <color name="primary_inverse">#6C6C75</color>
     <color name="white_60">#99FFFFFF</color>
     <color name="white_35">#59FFFFFF</color>
     <color name="white_12">#1FFFFFFF</color>
     <color name="white_06">#0FFFFFFF</color>
+    <color name="black_12">#1F000000</color>
     <color name="transparent">#00000000</color>
-    <color name="scrim">#CC06100B</color>
-    <color name="map_scrim">#E606100B</color>
+    <color name="scrim">#CC000000</color>
+    <color name="map_scrim">#E6000000</color>
     <color name="black">#000000</color>
+
+    <!-- Liquid glass surfaces -->
+    <color name="glass_fill">#CC121216</color>
+    <color name="glass_stroke">#33FFFFFF</color>
+    <color name="glass_highlight">#1AFFFFFF</color>
+    <color name="nav_indicator">#1FFFFFFF</color>
+    <color name="dot_white">#F7F7F9</color>
 </resources>

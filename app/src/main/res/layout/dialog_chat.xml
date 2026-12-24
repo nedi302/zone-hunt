@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -21,7 +21,7 @@
             android:layout_weight="1"
             android:text="@string/chat_title"
             android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-            android:textColor="@color/lime" />
+            android:textColor="?attr/colorPrimary" />
 
         <TextView
             android:id="@+id/txtChatRole"
@@ -33,7 +33,7 @@
             android:paddingEnd="9dp"
             android:paddingBottom="5dp"
             android:text="@string/game_role_hider"
-            android:textColor="@color/mint"
+            android:textColor="?attr/colorSecondary"
             android:textSize="9sp"
             android:textStyle="bold" />
     </LinearLayout>
@@ -57,7 +57,7 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:text="@string/chat_all"
-            android:textColor="@color/ink"
+            android:textColor="?attr/colorOnPrimary"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -74,7 +74,7 @@
             android:paddingStart="16dp"
             android:paddingEnd="16dp"
             android:text="@string/chat_team"
-            android:textColor="@color/text_soft"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -86,7 +86,7 @@
             android:layout_weight="1"
             android:gravity="end"
             android:text="@string/chat_team_hint_hiders"
-            android:textColor="@color/muted"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="10sp" />
     </LinearLayout>
 
@@ -112,7 +112,7 @@
                 android:gravity="center"
                 android:paddingTop="86dp"
                 android:text="@string/chat_empty"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 
             <LinearLayout
@@ -143,8 +143,8 @@
             android:maxLines="3"
             android:paddingStart="14dp"
             android:paddingEnd="14dp"
-            android:textColor="@color/text"
-            android:textColorHint="@color/muted"
+            android:textColor="?attr/colorOnSurface"
+            android:textColorHint="?attr/colorOnSurfaceVariant"
             android:textSize="13sp" />
 
         <com.google.android.material.button.MaterialButton
@@ -154,13 +154,13 @@
             android:layout_height="48dp"
             android:layout_marginStart="8dp"
             android:contentDescription="@string/chat_send_desc"
-            app:backgroundTint="@color/lime"
+            app:backgroundTint="?attr/colorPrimary"
             app:cornerRadius="14dp"
             app:icon="@drawable/ic_send"
             app:iconGravity="textStart"
             app:iconPadding="0dp"
             app:iconSize="20dp"
-            app:iconTint="@color/ink" />
+            app:iconTint="?attr/colorOnPrimary" />
     </LinearLayout>
 
     <TextView
@@ -168,6 +168,6 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="8dp"
         android:text="@string/chat_team_note"
-        android:textColor="@color/muted"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="10sp" />
 </LinearLayout>

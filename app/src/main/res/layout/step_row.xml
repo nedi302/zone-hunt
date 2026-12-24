@@ -3,9 +3,9 @@
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:layout_marginTop="8dp"
+    android:background="@drawable/bg_card_2"
     android:orientation="horizontal"
-    android:paddingTop="10dp"
-    android:paddingBottom="10dp">
+    android:padding="14dp">
 
     <TextView
         android:id="@+id/stepNumber"
@@ -15,7 +15,7 @@
         android:fontFamily="sans-serif-condensed"
         android:gravity="center"
         android:text="1"
-        android:textColor="@color/lime"
+        android:textColor="?attr/colorOnPrimaryContainer"
         android:textSize="16sp"
         android:textStyle="bold" />
 
@@ -31,7 +31,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/main_step1_title"
-            android:textColor="@color/text"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="Der Host stellt Zone, Ping-Takt und Rundendauer ein und teilt den 4-stelligen Code."
-            android:textColor="@color/muted"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="12sp" />
     </LinearLayout>
 </LinearLayout>

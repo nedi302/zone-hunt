@@ -134,6 +134,12 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     private ImageView btnRevealIcon;
     private HorizontalScrollView playerScroll;
 
+    private View meetupBanner;
+    private TextView txtMeetupTimer;
+    private MaterialButton btnMeetupStop;
+    private MaterialButton btnMeetupResults;
+    private MaterialButton btnEndMeetup;
+
     private View introOverlay;
     private TextView introRole;
     private TextView introTitle;
@@ -143,6 +149,13 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     private TextView txtCountdown;
     private TextView txtCountdownLabel;
     private TextView txtCountdownSub;
+    private View roleRevealOverlay;
+    private View revealCard;
+    private View revealCover;
+    private View revealBack;
+    private TextView revealRole;
+    private TextView revealText;
+    private ImageView revealIcon;
     private View endOverlay;
     private TextView endBadge;
     private TextView endTitle;
@@ -155,6 +168,7 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     private TextView endStatFourValue;
     private TextView endStatFiveValue;
     private MaterialButton btnEndReplay;
+    private MaterialButton btnEndChat;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
     private Runnable tickRunnable;
@@ -164,7 +178,10 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     private boolean radarWasActive;
     private boolean codeVisible;
     private boolean endShown;
+    private boolean meetupWasActive;
     private boolean introShown;
+    private boolean revealShown;
+    private boolean revealFlipped;
     private boolean countdownDone;
     private boolean placingDecoy;
     private ShopCatalog.Item pendingDecoyItem;
@@ -243,7 +260,17 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         } else {
             boolean introAvailable = !PlayerStats.hasSeenIntro(this, client.getPlayerName());
             long elapsed = runtime.elapsedMs();
-            if (elapsed < 3600L) {
+            if (runtime.lobby.settings.roleReveal) {
+                if (elapsed < 3600L) {
+                    startRoundCountdown(() -> {
+                        if (!isFinishing()) {
+                            showRoleReveal(me);
+                        }
+                    });
+                } else if (elapsed < 60000L) {
+                    showRoleReveal(me);
+                }
+            } else if (elapsed < 3600L) {
                 startRoundCountdown(() -> {
                     if (introAvailable && !isFinishing()) {
                         showIntro(me);
@@ -257,7 +284,9 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
-                if (placingDecoy) {
+                if (revealShown) {
+                    hideRoleReveal();
+                } else if (placingDecoy) {
                     cancelDecoyPlacement(true);
                 } else if (endShown) {
                     exitToHome(true);
@@ -299,6 +328,10 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         txtHidePhaseSub = findViewById(R.id.txtHidePhaseSub);
         chatBadge = findViewById(R.id.chatBadge);
         btnChat = findViewById(R.id.btnChat);
+        meetupBanner = findViewById(R.id.meetupBanner);
+        txtMeetupTimer = findViewById(R.id.txtMeetupTimer);
+        btnMeetupStop = findViewById(R.id.btnMeetupStop);
+        btnMeetupResults = findViewById(R.id.btnMeetupResults);
         btnOverview = findViewById(R.id.btnOverview);
         seekerAction = findViewById(R.id.seekerAction);
         hiderCodePanel = findViewById(R.id.hiderCodePanel);
@@ -332,6 +365,13 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         txtCountdown = findViewById(R.id.txtCountdown);
         txtCountdownLabel = findViewById(R.id.txtCountdownLabel);
         txtCountdownSub = findViewById(R.id.txtCountdownSub);
+        roleRevealOverlay = findViewById(R.id.roleRevealOverlay);
+        revealCard = findViewById(R.id.revealCard);
+        revealCover = findViewById(R.id.revealCover);
+        revealBack = findViewById(R.id.revealBack);
+        revealRole = findViewById(R.id.revealRole);
+        revealText = findViewById(R.id.revealText);
+        revealIcon = findViewById(R.id.revealIcon);
         endOverlay = findViewById(R.id.endOverlay);
         endBadge = findViewById(R.id.endBadge);
         endTitle = findViewById(R.id.endTitle);
@@ -344,6 +384,8 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         endStatFourValue = findViewById(R.id.endStatFourValue);
         endStatFiveValue = findViewById(R.id.endStatFiveValue);
         btnEndReplay = findViewById(R.id.btnEndReplay);
+        btnEndChat = findViewById(R.id.btnEndChat);
+        btnEndMeetup = findViewById(R.id.btnEndMeetup);
         shopRow = findViewById(R.id.shopRow);
         txtCoins = findViewById(R.id.txtCoins);
         txtShopStatus = findViewById(R.id.txtShopStatus);
@@ -505,7 +547,7 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
                 Player latest = client.findPlayer((String) m.getRelatedObject());
                 if (latest != null) {
                     String role = getString(roleLowerRes(latest, modeSettings()));
-                    boolean live = latest.alive && usesLivePosition(latest);
+                    boolean live = usesLivePosition(latest);
                     Toast.makeText(this, latest.name + " · " + role
                             + (live ? getString(R.string.game_live_suffix)
                             : getString(R.string.game_ping_suffix)),
@@ -569,8 +611,14 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         }
         findViewById(R.id.btnIntroDismiss).setOnClickListener(v -> hideIntro());
         introOverlay.setOnClickListener(v -> hideIntro());
+        findViewById(R.id.revealCover).setOnClickListener(v -> flipRoleReveal());
+        findViewById(R.id.btnRevealContinue).setOnClickListener(v -> hideRoleReveal());
         findViewById(R.id.btnEndBack).setOnClickListener(v -> exitToHome(true));
         btnEndReplay.setOnClickListener(v -> openReplay());
+        btnEndChat.setOnClickListener(v -> showChat());
+        btnEndMeetup.setOnClickListener(v -> openMeetupMap());
+        btnMeetupResults.setOnClickListener(v -> showMeetupResults());
+        btnMeetupStop.setOnClickListener(v -> client.endMeetupAsHost());
     }
 
     private void renderRole(Player me) {
@@ -1040,6 +1088,105 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         ui.postDelayed(introHideRunnable, 9000L);
     }
 
+    private void showRoleReveal(Player me) {
+        if (me == null || runtime == null || roleRevealOverlay == null) {
+            return;
+        }
+        GameSettings settings = modeSettings();
+        int roleRes;
+        int textRes;
+        int iconRes;
+        int colorRes;
+        int hideSeconds = (int) (runtime.hidePhaseMs / 1000L);
+        if (settings.isZombie()) {
+            if (me.isZombie()) {
+                roleRes = R.string.game_role_zombie;
+                textRes = R.string.game_zombie_objective;
+                iconRes = R.drawable.ic_search;
+                colorRes = R.color.orange;
+            } else {
+                roleRes = R.string.game_role_survivor;
+                textRes = R.string.game_survivor_objective;
+                iconRes = R.drawable.ic_visibility;
+                colorRes = R.color.mint;
+            }
+        } else if (settings.isAssassin()) {
+            roleRes = R.string.game_role_assassin;
+            textRes = R.string.game_assassin_objective;
+            iconRes = R.drawable.ic_radar;
+            colorRes = R.color.lime;
+        } else if (settings.isIce()) {
+            if (me.isSeeker()) {
+                roleRes = R.string.game_role_ice_hunter;
+                textRes = R.string.game_ice_hunter_objective;
+                iconRes = R.drawable.ic_search;
+                colorRes = R.color.orange;
+            } else {
+                roleRes = R.string.game_role_hider;
+                textRes = R.string.game_ice_objective;
+                iconRes = R.drawable.ic_visibility;
+                colorRes = R.color.mint;
+            }
+        } else if (me.isSeeker()) {
+            roleRes = R.string.game_role_seeker;
+            textRes = R.string.game_intro_text_seeker;
+            iconRes = R.drawable.ic_search;
+            colorRes = R.color.orange;
+        } else {
+            roleRes = R.string.game_role_hider;
+            textRes = R.string.game_intro_text_hider;
+            iconRes = R.drawable.ic_visibility;
+            colorRes = R.color.mint;
+        }
+        int color = ContextCompat.getColor(this, colorRes);
+        revealRole.setText(roleRes);
+        revealRole.setTextColor(color);
+        revealIcon.setImageResource(iconRes);
+        revealIcon.setImageTintList(ColorStateList.valueOf(color));
+        String objective = getString(textRes);
+        if (objective.contains("%1$d")) {
+            objective = getString(textRes, hideSeconds);
+        }
+        revealText.setText(objective);
+        revealCover.setVisibility(View.VISIBLE);
+        revealBack.setVisibility(View.GONE);
+        revealCard.setRotationY(0f);
+        revealShown = true;
+        revealFlipped = false;
+        roleRevealOverlay.setVisibility(View.VISIBLE);
+        roleRevealOverlay.setAlpha(0f);
+        roleRevealOverlay.animate().alpha(1f).setDuration(220L).start();
+    }
+
+    private void flipRoleReveal() {
+        if (!revealShown || revealFlipped) {
+            return;
+        }
+        revealFlipped = true;
+        revealCard.animate().rotationY(90f).setDuration(180L).withEndAction(() -> {
+            if (!revealShown) {
+                return;
+            }
+            revealCover.setVisibility(View.GONE);
+            revealBack.setVisibility(View.VISIBLE);
+            revealCard.setRotationY(-90f);
+            revealCard.animate().rotationY(0f).setDuration(200L).start();
+        }).start();
+    }
+
+    private void hideRoleReveal() {
+        if (!revealShown || roleRevealOverlay == null) {
+            return;
+        }
+        revealShown = false;
+        roleRevealOverlay.animate().alpha(0f).setDuration(180L).withEndAction(() -> {
+            if (roleRevealOverlay != null) {
+                roleRevealOverlay.setVisibility(View.GONE);
+                roleRevealOverlay.setAlpha(1f);
+            }
+        }).start();
+    }
+
     private String shopIntroHint() {
         if (runtime == null || runtime.lobby.settings == null
                 || !runtime.lobby.settings.shopEnabled) {
@@ -1086,7 +1233,7 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         long elapsed = runtime.elapsedMs();
         long remaining = runtime.remainingMs();
         txtTimer.setText(Geo.formatClock(remaining));
-        txtTimer.setTextColor(ContextCompat.getColor(this, R.color.text));
+        txtTimer.setTextColor(UiUtils.onSurface(this));
         if (remaining < 5 * 60_000L && remaining > 0) {
             txtTimer.setTextColor(ContextCompat.getColor(this, R.color.orange));
         } else if (remaining == 0) {
@@ -1098,16 +1245,21 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         updateHidePhaseUi(me);
         updateTopCounts();
         updatePingUi(now);
+        updateMeetupUi();
         updateOutsideState(me, now, zoneFrame);
         updateConnectionUi();
         updatePlayerStrip(false);
         updateShopUi(me, now);
         updateModePanels(me);
+        boolean meetup = client.isMeetupActive();
         boolean reveal = client.isRadarActive() || client.isZombieSenseActive();
-        if (client.isTeamLiveActive() || reveal) {
+        if (meetup || client.isTeamLiveActive() || reveal) {
             refreshMarkerPositions();
-        } else if (radarWasActive) {
+        } else if (radarWasActive || meetupWasActive) {
             refreshMarkersVisibility();
+        }
+        if (meetup != meetupWasActive) {
+            syncMeetupState();
         }
         radarWasActive = reveal;
         refreshDecoyMarkers();
@@ -1266,10 +1418,20 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     }
 
     private void updatePingUi(long now) {
+        if (client.isMeetupActive()) {
+            txtPingLabel.setText(R.string.game_meetup_title);
+            txtPingTimer.setText(Geo.formatClock(client.getMeetupRemainingMs()));
+            txtPingSub.setText(R.string.game_meetup_live);
+            txtPingLabel.setTextColor(UiUtils.primary(this));
+            txtPingTimer.setTextColor(UiUtils.primary(this));
+            return;
+        }
         if (runtime.ended) {
             txtPingLabel.setText(R.string.game_round_over);
             txtPingTimer.setText("--:--");
             txtPingSub.setText(R.string.game_map_stays);
+            txtPingLabel.setTextColor(UiUtils.onSurfaceVariant(this));
+            txtPingTimer.setTextColor(UiUtils.onSurfaceVariant(this));
             return;
         }
         if (runtime.inHidePhase()) {
@@ -1286,17 +1448,19 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
             txtPingLabel.setText(fresh ? R.string.game_ping : R.string.game_next_ping_label);
             txtPingTimer.setText(Geo.formatClock(nextPingInMs()));
             txtPingSub.setText(R.string.game_positions_frozen);
-            txtPingLabel.setTextColor(ContextCompat.getColor(this,
-                    fresh ? R.color.orange : R.color.muted));
-            txtPingTimer.setTextColor(ContextCompat.getColor(this,
-                    fresh ? R.color.orange : R.color.text_soft));
+            txtPingLabel.setTextColor(fresh
+                    ? ContextCompat.getColor(this, R.color.orange)
+                    : UiUtils.onSurfaceVariant(this));
+            txtPingTimer.setTextColor(fresh
+                    ? ContextCompat.getColor(this, R.color.orange)
+                    : UiUtils.onSurfaceVariant(this));
             return;
         }
         txtPingLabel.setText(R.string.game_next_ping_label);
-        txtPingLabel.setTextColor(ContextCompat.getColor(this, R.color.muted));
+        txtPingLabel.setTextColor(UiUtils.onSurfaceVariant(this));
         txtPingTimer.setText(Geo.formatClock(nextPingInMs()));
         txtPingSub.setText(R.string.game_visible_until_next);
-        txtPingTimer.setTextColor(ContextCompat.getColor(this, R.color.text_soft));
+        txtPingTimer.setTextColor(UiUtils.onSurfaceVariant(this));
     }
 
     private long nextPingInMs() {
@@ -1304,6 +1468,118 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         long elapsed = runtime.huntingElapsedMs();
         long until = interval - (elapsed % interval);
         return until <= 0 ? interval : until;
+    }
+
+    private void updateMeetupUi() {
+        if (meetupBanner == null) {
+            return;
+        }
+        boolean active = client.isMeetupActive();
+        meetupBanner.setVisibility(active ? View.VISIBLE : View.GONE);
+        if (btnMeetupStop != null) {
+            btnMeetupStop.setVisibility(active && client.isHost()
+                    ? View.VISIBLE : View.GONE);
+        }
+        if (active && txtMeetupTimer != null) {
+            txtMeetupTimer.setText(getString(R.string.game_meetup_banner,
+                    Geo.formatClock(client.getMeetupRemainingMs())));
+        }
+        if (btnEndMeetup != null) {
+            btnEndMeetup.setText(active
+                    ? R.string.game_end_meetup_show : R.string.game_end_meetup);
+        }
+    }
+
+    private void syncMeetupState() {
+        boolean active = client.isMeetupActive();
+        boolean changed = active != meetupWasActive;
+        meetupWasActive = active;
+        updateMeetupUi();
+        if (runtime != null) {
+            updatePingUi(SystemClock.elapsedRealtime());
+        }
+        if (!changed) {
+            return;
+        }
+        if (active) {
+            if (endShown) {
+                endOverlay.setVisibility(View.GONE);
+            }
+            String starterId = runtime == null ? "" : runtime.meetupStarterId;
+            if (!client.getPlayerId().equals(starterId)) {
+                String starter = runtime == null ? "" : runtime.meetupStarterName;
+                Toast.makeText(this, starter == null || starter.isEmpty()
+                                ? getString(R.string.game_meetup_started)
+                                : getString(R.string.game_meetup_started_by, starter),
+                        Toast.LENGTH_LONG).show();
+            }
+            refreshMarkerPositions();
+            fitMeetupInView();
+        } else {
+            if (endShown) {
+                endOverlay.setVisibility(View.VISIBLE);
+            }
+            Toast.makeText(this, R.string.game_meetup_ended, Toast.LENGTH_SHORT).show();
+            refreshMarkersVisibility();
+        }
+    }
+
+    private void openMeetupMap() {
+        if (runtime == null || !runtime.ended) {
+            Toast.makeText(this, R.string.game_meetup_not_ended, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (!client.isMeetupActive() && !client.startMeetup()) {
+            return;
+        }
+        meetupWasActive = true;
+        if (endShown) {
+            endOverlay.setVisibility(View.GONE);
+        }
+        updateMeetupUi();
+        updatePingUi(SystemClock.elapsedRealtime());
+        refreshMarkerPositions();
+        fitMeetupInView();
+    }
+
+    private void showMeetupResults() {
+        if (!endShown) {
+            if (runtime != null && runtime.ended) {
+                showEndOverlay(runtime.endReason, runtime.winner);
+            }
+            return;
+        }
+        endOverlay.setVisibility(View.VISIBLE);
+        updateMeetupUi();
+    }
+
+    private void fitMeetupInView() {
+        if (map == null || !client.isMeetupActive()) {
+            return;
+        }
+        double north = -90;
+        double south = 90;
+        double east = -180;
+        double west = 180;
+        int count = 0;
+        for (Player p : client.getPlayers()) {
+            if (p.id.equals(client.getPlayerId()) || !p.hasLocation || !isFreshLive(p)) {
+                continue;
+            }
+            north = Math.max(north, p.lat);
+            south = Math.min(south, p.lat);
+            east = Math.max(east, p.lng);
+            west = Math.min(west, p.lng);
+            count++;
+        }
+        if (count == 0) {
+            recenterMap();
+            return;
+        }
+        double pad = 0.0025;
+        map.zoomToBoundingBox(new BoundingBox(
+                north + pad, east + pad, south - pad, west - pad), false);
+        map.invalidate();
     }
 
     private void setZoneDanger(boolean danger) {
@@ -1469,23 +1745,25 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
             int fill;
             int textColor;
             if (!p.alive) {
-                stroke = ContextCompat.getColor(this, R.color.line);
-                fill = ContextCompat.getColor(this, R.color.surface);
-                textColor = ContextCompat.getColor(this, R.color.muted);
-                status.setTextColor(ContextCompat.getColor(this, R.color.muted));
+                stroke = UiUtils.outlineVariant(this);
+                fill = UiUtils.surface(this);
+                textColor = UiUtils.onSurfaceVariant(this);
+                status.setTextColor(UiUtils.onSurfaceVariant(this));
             } else {
                 int colorRes = roleColorRes(p, settings);
                 stroke = ContextCompat.getColor(this, colorRes);
                 fill = ContextCompat.getColor(this, softColorRes(colorRes));
                 textColor = stroke;
-                status.setTextColor(ContextCompat.getColor(this, R.color.muted));
+                status.setTextColor(UiUtils.onSurfaceVariant(this));
             }
             if (p.id.equals(client.getPlayerId()) && p.alive) {
                 stroke = Color.WHITE;
             }
             UiUtils.circleBackground(avatar, stroke, fill);
             avatar.setTextColor(textColor);
-            name.setTextColor(ContextCompat.getColor(this, p.alive ? R.color.text_soft : R.color.muted));
+            name.setTextColor(p.alive
+                    ? UiUtils.onSurface(this)
+                    : UiUtils.onSurfaceVariant(this));
             dot.setVisibility(p.alive && (p.id.equals(client.getPlayerId()) || p.hasLocation)
                     ? View.VISIBLE : View.GONE);
             chip.setTag(p.id);
@@ -1514,6 +1792,13 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         if (placingDecoy) {
             hidePlayerMarkers();
             hideDecoyMarkers();
+            map.invalidate();
+            return;
+        }
+        if (client.isMeetupActive()) {
+            markersRevealed = true;
+            showMeetupMarkers();
+            refreshDecoyMarkers();
             map.invalidate();
             return;
         }
@@ -1602,6 +1887,28 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         map.invalidate();
     }
 
+    /**
+     * Post-round live map: every participant is shown at their current
+     * heartbeat position so the group can find each other again.
+     */
+    private void showMeetupMarkers() {
+        for (Marker marker : playerMarkers.values()) {
+            marker.setEnabled(false);
+        }
+        for (Player p : client.getPlayers()) {
+            if (p.id.equals(client.getPlayerId()) || !p.hasLocation || !isFreshLive(p)) {
+                continue;
+            }
+            Marker marker = playerMarkers.get(p.id);
+            if (marker == null) {
+                continue;
+            }
+            marker.setTitle(p.name);
+            marker.setPosition(new GeoPoint(p.lat, p.lng));
+            marker.setEnabled(true);
+        }
+    }
+
     private boolean sameRole(Player a, Player b) {
         if (a == null || b == null || a.role == null || b.role == null) {
             return false;
@@ -1652,11 +1959,17 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
      * the frozen position from the last ping.
      */
     private boolean usesLivePosition(Player p) {
-        if (p == null || !p.alive) {
+        if (p == null) {
             return false;
         }
         if (p.id.equals(client.getPlayerId())) {
             return true;
+        }
+        if (client.isMeetupActive()) {
+            return p.hasLocation && isFreshLive(p);
+        }
+        if (!p.alive) {
+            return false;
         }
         Player me = client.getMe();
         if (revealShows(me, p) && isFreshLive(p)) {
@@ -1698,6 +2011,11 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     }
 
     private void refreshMarkersVisibility() {
+        if (client.isMeetupActive()) {
+            markersRevealed = true;
+            refreshMarkerPositions();
+            return;
+        }
         Player me = client.getMe();
         boolean reveal = isRevealActive(me);
         if (client.getPingSnapshot().isEmpty()
@@ -2005,8 +2323,9 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
             int priceValue = ShopCatalog.priceFor(rt.lobby.settings, item);
             price.setText(getResources().getQuantityString(R.plurals.coins,
                     priceValue, priceValue));
-            price.setTextColor(ContextCompat.getColor(this,
-                    balance >= priceValue ? R.color.lime : R.color.muted));
+            price.setTextColor(balance >= priceValue
+                    ? UiUtils.primary(this)
+                    : UiUtils.onSurfaceVariant(this));
 
             boolean roleOk = ShopCatalog.canUse(item, me);
             boolean active = isShopItemActive(item);
@@ -2453,9 +2772,6 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         }
         endShown = true;
         btnEndReplay.setVisibility(client.hasReplayData() ? View.VISIBLE : View.GONE);
-        if (chatDialog != null) {
-            chatDialog.dismiss();
-        }
         if (overviewDialog != null) {
             overviewDialog.dismiss();
         }
@@ -2597,6 +2913,8 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         endStatFourValue.setText(Geo.formatDistance((int) Math.round(roundMeters)));
         endStatFiveValue.setText(client.getRoundCalories() + getString(R.string.game_kcal_suffix));
 
+        updateMeetupUi();
+        updateChatBadge();
         endOverlay.setVisibility(View.VISIBLE);
         endOverlay.setAlpha(0f);
         endOverlay.animate().alpha(1f).setDuration(260).start();
@@ -2740,6 +3058,21 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
         return count;
     }
 
+    @Override
+    public void onMeetupChanged() {
+        if (isFinishing()) {
+            return;
+        }
+        syncMeetupState();
+        updateMeetupUi();
+        if (client.isMeetupActive()) {
+            refreshMarkerPositions();
+        } else {
+            refreshMarkersVisibility();
+        }
+        updatePingUi(SystemClock.elapsedRealtime());
+    }
+
     // ---------------------------------------------------------------------
     // Chat
     // ---------------------------------------------------------------------
@@ -2822,12 +3155,14 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
             boolean all = ChatMessage.SCOPE_ALL.equals(chatScope);
             btnChatAll.setBackgroundResource(all
                     ? R.drawable.bg_scope_selected : R.drawable.bg_scope_unselected);
-            btnChatAll.setTextColor(ContextCompat.getColor(this,
-                    all ? R.color.ink : R.color.text_soft));
+            btnChatAll.setTextColor(all
+                    ? UiUtils.onPrimary(this)
+                    : UiUtils.onSurfaceVariant(this));
             btnChatTeam.setBackgroundResource(all
                     ? R.drawable.bg_scope_unselected : R.drawable.bg_scope_selected);
-            btnChatTeam.setTextColor(ContextCompat.getColor(this,
-                    all ? R.color.text_soft : R.color.ink));
+            btnChatTeam.setTextColor(all
+                    ? UiUtils.onSurfaceVariant(this)
+                    : UiUtils.onPrimary(this));
         }
         renderChatMessages();
     }
@@ -2871,7 +3206,9 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
             boolean team = message.isTeam();
             sender.setText(mine ? getString(R.string.you) : (message.senderName == null || message.senderName.isEmpty()
                     ? getString(R.string.game_player_name_placeholder) : message.senderName));
-            sender.setTextColor(ContextCompat.getColor(this, mine ? R.color.lime : R.color.text));
+            sender.setTextColor(mine
+                    ? UiUtils.primary(this)
+                    : UiUtils.onSurface(this));
             scopeView.setText(team ? R.string.game_team_scope : R.string.game_all_scope);
             UiUtils.pill(scopeView,
                     team ? R.drawable.bg_pill_orange_soft : R.drawable.bg_pill_neutral,
@@ -2892,15 +3229,21 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
     }
 
     private void updateChatBadge() {
-        if (chatBadge == null) {
-            return;
+        if (chatBadge != null) {
+            if (unreadChat <= 0) {
+                chatBadge.setVisibility(View.GONE);
+            } else {
+                chatBadge.setText(unreadChat > 9 ? "9+" : String.valueOf(unreadChat));
+                chatBadge.setVisibility(View.VISIBLE);
+            }
         }
-        if (unreadChat <= 0) {
-            chatBadge.setVisibility(View.GONE);
-            return;
+        if (btnEndChat != null) {
+            String label = getString(R.string.chat_title);
+            if (unreadChat > 0) {
+                label += unreadChat > 9 ? " (9+)" : " (" + unreadChat + ")";
+            }
+            btnEndChat.setText(label);
         }
-        chatBadge.setText(unreadChat > 9 ? "9+" : String.valueOf(unreadChat));
-        chatBadge.setVisibility(View.VISIBLE);
     }
 
     // ---------------------------------------------------------------------
@@ -3192,7 +3535,7 @@ public class GameActivity extends AppCompatActivity implements GameClient.Listen
 
     @Override
     public void onError(String message) {
-        if (!isFinishing() && !endShown) {
+        if (!isFinishing()) {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show();
         }
     }

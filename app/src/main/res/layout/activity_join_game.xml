@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -26,7 +26,7 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:contentDescription="@string/back"
-                app:backgroundTint="@color/white_06"
+                app:backgroundTint="?attr/colorSurfaceContainerHigh"
                 app:cornerRadius="14dp"
                 app:icon="@drawable/ic_back"
                 app:iconGravity="textStart"
@@ -50,7 +50,7 @@
                         android:layout_gravity="center"
                         android:contentDescription="@null"
                         android:src="@drawable/ic_login"
-                        app:tint="@color/lime" />
+                        app:tint="?attr/colorPrimary" />
                 </FrameLayout>
 
                 <TextView
@@ -59,7 +59,7 @@
                     android:layout_marginTop="22dp"
                     android:text="@string/join_kicker"
                     android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-                    android:textColor="@color/lime" />
+                    android:textColor="?attr/colorPrimary" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -68,7 +68,7 @@
                     android:fontFamily="sans-serif-condensed"
                     android:includeFontPadding="false"
                     android:text="@string/join_title"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="42sp"
                     android:textStyle="bold" />
 
@@ -78,7 +78,7 @@
                     android:layout_marginTop="10dp"
                     android:gravity="center"
                     android:text="@string/join_sub"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="14sp" />
             </LinearLayout>
 
@@ -112,8 +112,8 @@
                     android:paddingStart="16dp"
                     android:paddingEnd="16dp"
                     android:singleLine="true"
-                    android:textColor="@color/text"
-                    android:textColorHint="@color/line"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textColorHint="?attr/colorOutlineVariant"
                     android:textSize="46sp"
                     android:textStyle="bold" />
 
@@ -133,7 +133,7 @@
                         android:inputType="textCapWords"
                         android:maxLength="20"
                         android:maxLines="1"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="16sp" />
                 </com.google.android.material.textfield.TextInputLayout>
 
@@ -147,7 +147,7 @@
                     app:icon="@drawable/ic_login"
                     app:iconGravity="textStart"
                     app:iconPadding="8dp"
-                    app:iconTint="@color/ink" />
+                    app:iconTint="?attr/colorOnPrimary" />
 
                 <LinearLayout
                     android:id="@+id/progressRow"
@@ -161,7 +161,7 @@
                     <ProgressBar
                         android:layout_width="18dp"
                         android:layout_height="18dp"
-                        android:indeterminateTint="@color/lime" />
+                        android:indeterminateTint="?attr/colorPrimary" />
 
                     <TextView
                         android:id="@+id/txtProgress"
@@ -169,7 +169,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginStart="10dp"
                         android:text="@string/join_progress"
-                        android:textColor="@color/text_soft"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="13sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -187,7 +187,7 @@
                     android:layout_height="20dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_people"
-                    app:tint="@color/muted" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
 
                 <TextView
                     android:layout_width="0dp"
@@ -195,7 +195,7 @@
                     android:layout_marginStart="12dp"
                     android:layout_weight="1"
                     android:text="@string/join_footnote"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />
             </LinearLayout>
         </LinearLayout>
@@ -222,7 +222,7 @@
             <ProgressBar
                 android:layout_width="42dp"
                 android:layout_height="42dp"
-                android:indeterminateTint="@color/lime" />
+                android:indeterminateTint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -230,7 +230,7 @@
                 android:layout_marginTop="18dp"
                 android:fontFamily="sans-serif-condensed"
                 android:text="@string/overlay_opening_lobby"
-                android:textColor="@color/text"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="20sp"
                 android:textStyle="bold" />
 
@@ -241,7 +241,7 @@
                 android:layout_marginTop="6dp"
                 android:gravity="center"
                 android:text="@string/connecting"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="13sp" />
         </LinearLayout>
     </FrameLayout>

@@ -30,16 +30,16 @@ public class RadarView extends View {
         super(context, attrs);
         ringPaint.setStyle(Paint.Style.STROKE);
         ringPaint.setStrokeWidth(dp(1));
-        ringPaint.setColor(Color.argb(38, 215, 255, 95));
+        ringPaint.setColor(Color.argb(34, 255, 255, 255));
 
         axisPaint.setStyle(Paint.Style.STROKE);
         axisPaint.setStrokeWidth(dp(1));
-        axisPaint.setColor(Color.argb(26, 215, 255, 95));
+        axisPaint.setColor(Color.argb(22, 255, 255, 255));
 
-        dotPaint.setColor(Color.argb(220, 215, 255, 95));
+        dotPaint.setColor(Color.argb(230, 255, 255, 255));
         dotOuterPaint.setStyle(Paint.Style.STROKE);
         dotOuterPaint.setStrokeWidth(dp(1));
-        dotOuterPaint.setColor(Color.argb(80, 215, 255, 95));
+        dotOuterPaint.setColor(Color.argb(72, 255, 255, 255));
     }
 
     private float dp(float value) {
@@ -93,7 +93,7 @@ public class RadarView extends View {
         }
 
         sweepPaint.setShader(new SweepGradient(cx, cy,
-                new int[]{Color.TRANSPARENT, Color.argb(15, 215, 255, 95), Color.argb(95, 215, 255, 95)},
+                new int[]{Color.TRANSPARENT, Color.argb(14, 255, 255, 255), Color.argb(82, 255, 255, 255)},
                 new float[]{0f, 0.78f, 1f}));
         canvas.save();
         canvas.rotate(angle, cx, cy);
@@ -106,9 +106,9 @@ public class RadarView extends View {
         drawBlip(canvas, cx + radius * 0.68f, cy + radius * 0.24f, dp(2f));
 
         Paint center = new Paint(Paint.ANTI_ALIAS_FLAG);
-        center.setColor(Color.argb(240, 255, 139, 76));
+        center.setColor(Color.argb(245, 255, 255, 255));
         canvas.drawCircle(cx, cy, dp(3.5f), center);
-        dotOuterPaint.setColor(Color.argb(70, 255, 139, 76));
+        dotOuterPaint.setColor(Color.argb(72, 255, 255, 255));
         canvas.drawCircle(cx, cy, dp(8f), dotOuterPaint);
     }
 

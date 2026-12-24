@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="68dp"
     android:layout_height="wrap_content"
@@ -20,7 +20,7 @@
             android:fontFamily="sans-serif-medium"
             android:gravity="center"
             android:text="AB"
-            android:textColor="@color/text"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="12sp"
             android:textStyle="bold" />
 
@@ -41,7 +41,7 @@
         android:gravity="center"
         android:maxLines="1"
         android:text="Name"
-        android:textColor="@color/text_soft"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="10sp" />
 
     <TextView
@@ -52,6 +52,6 @@
         android:gravity="center"
         android:maxLines="1"
         android:text="Ping vor 5 s"
-        android:textColor="@color/muted"
+        android:textColor="?attr/colorOnSurfaceVariant"
         android:textSize="8sp" />
 </LinearLayout>

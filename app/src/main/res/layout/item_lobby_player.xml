@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -16,7 +16,7 @@
         android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:text="AB"
-        android:textColor="@color/text"
+        android:textColor="?attr/colorOnSurface"
         android:textSize="13sp"
         android:textStyle="bold" />
 
@@ -32,7 +32,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/player"
-            android:textColor="@color/text"
+            android:textColor="?attr/colorOnSurface"
             android:textSize="14sp"
             android:textStyle="bold" />
 
@@ -42,7 +42,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
             android:text="@string/lobby_ready"
-            android:textColor="@color/muted"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="11sp" />
     </LinearLayout>
 
@@ -56,7 +56,7 @@
         android:paddingEnd="9dp"
         android:paddingBottom="4dp"
         android:text="@string/host"
-        android:textColor="@color/lime"
+        android:textColor="?attr/colorPrimary"
         android:textSize="9sp"
         android:textStyle="bold"
         android:visibility="gone" />

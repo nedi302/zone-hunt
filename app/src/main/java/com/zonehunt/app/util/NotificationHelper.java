@@ -23,6 +23,7 @@ import com.zonehunt.app.R;
 public final class NotificationHelper {
 
     private static final String CHANNEL_ID = "spiel_ereignisse";
+    private static final String CHANNEL_SOCIAL = "social_mitteilungen";
     private static final int ID_START = 1001;
     private static final int ID_HUNT = 1002;
     private static final int ID_END = 1003;
@@ -46,6 +47,24 @@ public final class NotificationHelper {
         channel.setDescription(context.getString(R.string.notif_channel_desc));
         channel.enableVibration(true);
         manager.createNotificationChannel(channel);
+
+        NotificationChannel social = new NotificationChannel(
+                CHANNEL_SOCIAL,
+                context.getString(R.string.notif_social_channel_name),
+                NotificationManager.IMPORTANCE_HIGH);
+        social.setDescription(context.getString(R.string.notif_social_channel_desc));
+        social.enableVibration(true);
+        manager.createNotificationChannel(social);
+    }
+
+    public static void socialMessage(Context context, int id, String title, String text) {
+        notifyOn(context, CHANNEL_SOCIAL, id, title, text,
+                NotificationCompat.PRIORITY_HIGH, NotificationCompat.CATEGORY_MESSAGE);
+    }
+
+    public static void socialEvent(Context context, int id, String title, String text) {
+        notifyOn(context, CHANNEL_SOCIAL, id, title, text,
+                NotificationCompat.PRIORITY_HIGH, NotificationCompat.CATEGORY_EVENT);
     }
 
     public static void gameStarted(Context context, boolean seeker, int hideSeconds) {
@@ -101,6 +120,13 @@ public final class NotificationHelper {
     }
 
     private static void notify(Context context, int id, String title, String text, boolean silent) {
+        notifyOn(context, CHANNEL_ID, id, title, text,
+                silent ? NotificationCompat.PRIORITY_DEFAULT : NotificationCompat.PRIORITY_HIGH,
+                NotificationCompat.CATEGORY_EVENT);
+    }
+
+    private static void notifyOn(Context context, String channelId, int id,
+                                 String title, String text, int priority, String category) {
         if (!canNotify(context)) {
             return;
         }
@@ -109,16 +135,15 @@ public final class NotificationHelper {
         PendingIntent pending = PendingIntent.getActivity(context, id, intent,
                 PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
 
-        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, CHANNEL_ID)
+        NotificationCompat.Builder builder = new NotificationCompat.Builder(context, channelId)
                 .setSmallIcon(R.drawable.ic_radar)
                 .setContentTitle(title)
                 .setContentText(text)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(text))
                 .setContentIntent(pending)
                 .setAutoCancel(true)
-                .setPriority(silent ? NotificationCompat.PRIORITY_DEFAULT
-                        : NotificationCompat.PRIORITY_HIGH)
-                .setCategory(NotificationCompat.CATEGORY_EVENT);
+                .setPriority(priority)
+                .setCategory(category);
         try {
             NotificationManagerCompat.from(context).notify(id, builder.build());
         } catch (SecurityException ignored) {

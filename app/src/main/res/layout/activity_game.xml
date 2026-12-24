@@ -1,9 +1,9 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/bg"
+    android:background="?attr/colorSurface"
     android:fitsSystemWindows="true">
 
     <org.osmdroid.views.MapView
@@ -42,7 +42,7 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
                 android:text="@string/game_role_seeker"
-                android:textColor="@color/ink"
+                android:textColor="?attr/colorOnPrimary"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
@@ -57,7 +57,7 @@
                 android:paddingEnd="9dp"
                 android:paddingBottom="6dp"
                 android:text="@string/game_live"
-                android:textColor="@color/mint"
+                android:textColor="?attr/colorSecondary"
                 android:textSize="9sp"
                 android:textStyle="bold" />
 
@@ -80,10 +80,10 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="7dp"
                 android:text="30:00"
-                android:textColor="@color/text"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="12sp"
                 android:textStyle="bold"
-                app:drawableTint="@color/lime" />
+                app:drawableTint="?attr/colorPrimary" />
 
             <FrameLayout
                 android:layout_width="44dp"
@@ -97,7 +97,7 @@
                     android:layout_height="38dp"
                     android:layout_gravity="bottom|start"
                     android:contentDescription="@string/chat_title"
-                    app:backgroundTint="@color/white_06"
+                    app:backgroundTint="?attr/colorSurfaceContainerHigh"
                     app:cornerRadius="12dp"
                     app:icon="@drawable/ic_chat"
                     app:iconGravity="textStart"
@@ -113,7 +113,7 @@
                     android:gravity="center"
                     android:includeFontPadding="false"
                     android:text="1"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:visibility="gone" />
@@ -126,12 +126,78 @@
                 android:layout_height="38dp"
                 android:layout_marginStart="4dp"
                 android:contentDescription="@string/game_menu_desc"
-                app:backgroundTint="@color/white_06"
+                app:backgroundTint="?attr/colorSurfaceContainerHigh"
                 app:cornerRadius="12dp"
                 app:icon="@drawable/ic_more"
                 app:iconGravity="textStart"
                 app:iconPadding="0dp"
                 app:iconSize="21dp" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/meetupBanner"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_code_dark"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="10dp"
+            android:paddingTop="5dp"
+            android:paddingEnd="5dp"
+            android:paddingBottom="5dp"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/bg_pill_lime"
+                android:paddingStart="9dp"
+                android:paddingTop="5dp"
+                android:paddingEnd="9dp"
+                android:paddingBottom="5dp"
+                android:text="@string/game_meetup_title"
+                android:textColor="?attr/colorOnPrimary"
+                android:textSize="9sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/txtMeetupTimer"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-condensed"
+                android:text="5:00"
+                android:textColor="?attr/colorOnSurface"
+                android:textSize="17sp"
+                android:textStyle="bold" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMeetupResults"
+                style="@style/Widget.Zonenjagd.Button.Ghost"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/game_meetup_results"
+                android:textSize="10sp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnMeetupStop"
+                style="@style/Widget.Zonenjagd.Button.Ghost"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:minHeight="0dp"
+                android:minWidth="0dp"
+                android:paddingStart="8dp"
+                android:paddingEnd="8dp"
+                android:text="@string/game_meetup_stop"
+                android:textColor="?attr/colorError"
+                android:textSize="10sp"
+                android:visibility="gone" />
         </LinearLayout>
 
         <LinearLayout
@@ -155,7 +221,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_zone_label"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.14" />
@@ -167,7 +233,7 @@
                     android:layout_marginTop="1dp"
                     android:fontFamily="sans-serif-condensed"
                     android:text="350 m"
-                    android:textColor="@color/lime"
+                    android:textColor="?attr/colorPrimary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
@@ -176,7 +242,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="−5 m/min"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp" />
             </LinearLayout>
 
@@ -184,7 +250,7 @@
                 android:layout_width="1dp"
                 android:layout_height="36dp"
                 android:layout_gravity="center_vertical"
-                android:background="@color/line" />
+                android:background="?attr/colorOutlineVariant" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -198,7 +264,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_next_ping_label"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.1" />
@@ -210,7 +276,7 @@
                     android:layout_marginTop="1dp"
                     android:fontFamily="sans-serif-condensed"
                     android:text="0:45"
-                    android:textColor="@color/orange"
+                    android:textColor="?attr/colorTertiary"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
@@ -219,7 +285,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_until_next_ping"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp" />
             </LinearLayout>
 
@@ -227,7 +293,7 @@
                 android:layout_width="1dp"
                 android:layout_height="36dp"
                 android:layout_gravity="center_vertical"
-                android:background="@color/line" />
+                android:background="?attr/colorOutlineVariant" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -240,7 +306,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_in_game"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.14" />
@@ -252,7 +318,7 @@
                     android:layout_marginTop="1dp"
                     android:fontFamily="sans-serif-condensed"
                     android:text="4"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
@@ -261,7 +327,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_hiders_placeholder"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp" />
             </LinearLayout>
         </LinearLayout>
@@ -282,8 +348,8 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="●"
-                android:textColor="@color/lime"
+                android:text="—"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="9sp" />
 
             <TextView
@@ -294,7 +360,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="JETZT · 350 m"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="9sp" />
 
             <View
@@ -302,13 +368,13 @@
                 android:layout_height="12dp"
                 android:layout_marginStart="9dp"
                 android:layout_marginEnd="9dp"
-                android:background="@color/line" />
+                android:background="?attr/colorOutlineVariant" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="●"
-                android:textColor="@color/orange"
+                android:text="—"
+                android:textColor="?attr/colorTertiary"
                 android:textSize="9sp" />
 
             <TextView
@@ -321,7 +387,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
                 android:text="NÄCHSTE · 325 m · 04:35"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="9sp" />
         </LinearLayout>
 
@@ -337,7 +403,7 @@
             android:paddingEnd="14dp"
             android:paddingBottom="9dp"
             android:text="@string/game_ping_banner"
-            android:textColor="@color/orange"
+            android:textColor="?attr/colorTertiary"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -361,7 +427,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_visibility_off"
-                app:tint="@color/orange" />
+                app:tint="?attr/colorTertiary" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -374,7 +440,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_hide_phase"
-                    android:textColor="@color/orange"
+                    android:textColor="?attr/colorTertiary"
                     android:textSize="11sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.08" />
@@ -384,7 +450,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_hide_phase_sub"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="10sp" />
             </LinearLayout>
 
@@ -394,7 +460,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-condensed"
                 android:text="0:25"
-                android:textColor="@color/orange"
+                android:textColor="?attr/colorTertiary"
                 android:textSize="22sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -413,11 +479,11 @@
             android:paddingEnd="14dp"
             android:paddingBottom="10dp"
             android:text="@string/game_outside_zone"
-            android:textColor="@color/red"
+            android:textColor="?attr/colorError"
             android:textSize="12sp"
             android:textStyle="bold"
             android:visibility="gone"
-            app:drawableTint="@color/red" />
+            app:drawableTint="?attr/colorError" />
 
         <TextView
             android:id="@+id/connectionBanner"
@@ -430,7 +496,7 @@
             android:paddingEnd="14dp"
             android:paddingBottom="8dp"
             android:text="@string/game_reconnecting"
-            android:textColor="@color/orange"
+            android:textColor="?attr/colorTertiary"
             android:textSize="11sp"
             android:textStyle="bold"
             android:visibility="gone" />
@@ -490,7 +556,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/game_frozen_alone"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp" />
             </LinearLayout>
         </LinearLayout>
@@ -517,7 +583,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_your_target"
-                    android:textColor="@color/lime"
+                    android:textColor="?attr/colorPrimary"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.12" />
@@ -528,7 +594,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/game_target_none"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
@@ -538,7 +604,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
                     android:text="@string/game_target_waiting"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -554,7 +620,7 @@
                 app:icon="@drawable/ic_search"
                 app:iconGravity="textStart"
                 app:iconPadding="6dp"
-                app:iconTint="@color/ink" />
+                app:iconTint="?attr/colorOnPrimary" />
         </LinearLayout>
 
         <LinearLayout
@@ -577,7 +643,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_found_someone"
-                    android:textColor="@color/orange"
+                    android:textColor="?attr/colorTertiary"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.1" />
@@ -588,7 +654,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="2dp"
                     android:text="@string/game_enter_catch"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -604,7 +670,7 @@
                 app:icon="@drawable/ic_search"
                 app:iconGravity="textStart"
                 app:iconPadding="6dp"
-                app:iconTint="@color/ink" />
+                app:iconTint="?attr/colorOnPrimary" />
         </LinearLayout>
 
         <LinearLayout
@@ -627,7 +693,7 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:text="@string/game_your_catch_code"
-                    android:textColor="@color/lime"
+                    android:textColor="?attr/colorPrimary"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.16" />
@@ -660,7 +726,7 @@
                     android:fontFamily="sans-serif-condensed"
                     android:letterSpacing="0.22"
                     android:text="••••"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="31sp"
                     android:textStyle="bold" />
 
@@ -670,7 +736,7 @@
                     android:layout_height="wrap_content"
                     android:gravity="end"
                     android:text="@string/game_code_hint"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp" />
             </LinearLayout>
         </LinearLayout>
@@ -690,7 +756,7 @@
                 android:layout_height="24dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_flag"
-                app:tint="@color/red" />
+                app:tint="?attr/colorError" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -703,7 +769,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_out_title"
-                    android:textColor="@color/red"
+                    android:textColor="?attr/colorError"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -712,7 +778,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/game_out_zone"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp" />
             </LinearLayout>
 
@@ -721,7 +787,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/game_watch"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -746,7 +812,7 @@
                     android:background="@drawable/bg_pill_lime_soft"
                     android:drawableStart="@drawable/ic_coin"
                     android:drawablePadding="5dp"
-                    android:drawableTint="@color/lime"
+                    android:drawableTint="?attr/colorPrimary"
                     android:fontFamily="sans-serif-medium"
                     android:gravity="center_vertical"
                     android:paddingStart="10dp"
@@ -754,7 +820,7 @@
                     android:paddingEnd="12dp"
                     android:paddingBottom="6dp"
                     android:text="0"
-                    android:textColor="@color/lime"
+                    android:textColor="?attr/colorPrimary"
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
@@ -764,7 +830,7 @@
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="@string/game_coins"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="9sp"
                     android:textStyle="bold"
                     android:letterSpacing="0.14" />
@@ -799,7 +865,7 @@
                 android:paddingEnd="10dp"
                 android:paddingBottom="6dp"
                 android:text="@string/game_shop_status"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="10sp" />
         </LinearLayout>
 
@@ -808,7 +874,7 @@
             android:layout_height="1dp"
             android:layout_marginTop="12dp"
             android:layout_marginBottom="8dp"
-            android:background="@color/line_soft" />
+            android:background="?attr/colorOutlineVariant" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -821,7 +887,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:text="@string/section_players"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="9sp"
                 android:textStyle="bold"
                 android:letterSpacing="0.14" />
@@ -882,7 +948,7 @@
             android:layout_marginTop="2dp"
             android:gravity="end"
             android:text="@string/replay_attribution"
-            android:textColor="@color/muted"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="8sp" />
     </LinearLayout>
 
@@ -908,7 +974,7 @@
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.2"
                 android:text="@string/game_countdown_ready"
-                android:textColor="@color/lime"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="15sp"
                 android:textStyle="bold" />
 
@@ -919,7 +985,7 @@
                 android:fontFamily="sans-serif-condensed"
                 android:includeFontPadding="false"
                 android:text="3"
-                android:textColor="@color/text"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="150sp"
                 android:textStyle="bold" />
 
@@ -928,7 +994,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:text="@string/game_countdown_sub"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="14sp" />
         </LinearLayout>
     </FrameLayout>
@@ -964,7 +1030,7 @@
                     android:layout_gravity="center"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_search"
-                    app:tint="@color/orange" />
+                    app:tint="?attr/colorTertiary" />
             </FrameLayout>
 
             <TextView
@@ -974,7 +1040,7 @@
                 android:layout_marginTop="20dp"
                 android:text="@string/game_intro_role"
                 android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-                android:textColor="@color/orange" />
+                android:textColor="?attr/colorTertiary" />
 
             <TextView
                 android:id="@+id/introTitle"
@@ -984,7 +1050,7 @@
                 android:fontFamily="sans-serif-condensed"
                 android:gravity="center"
                 android:text="@string/game_intro_seeker_title"
-                android:textColor="@color/text"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="34sp"
                 android:textStyle="bold" />
 
@@ -995,7 +1061,7 @@
                 android:layout_marginTop="10dp"
                 android:gravity="center"
                 android:text="@string/game_intro_seeker_text"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="13sp" />
 
             <com.google.android.material.button.MaterialButton
@@ -1008,7 +1074,7 @@
                 app:icon="@drawable/ic_walk"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
-                app:iconTint="@color/ink" />
+                app:iconTint="?attr/colorOnPrimary" />
         </LinearLayout>
     </FrameLayout>
 
@@ -1021,14 +1087,30 @@
         android:focusable="true"
         android:visibility="gone">
 
-        <LinearLayout
-            android:layout_width="330dp"
-            android:layout_height="wrap_content"
-            android:layout_gravity="center"
-            android:background="@drawable/bg_card_highlight"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:padding="26dp">
+        <ScrollView
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:scrollbars="none">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:paddingStart="12dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="12dp"
+                android:paddingBottom="16dp">
+
+                <LinearLayout
+                    android:layout_width="330dp"
+                    android:layout_height="wrap_content"
+                    android:background="@drawable/bg_card_highlight"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:padding="26dp">
 
             <TextView
                 android:id="@+id/endBadge"
@@ -1040,7 +1122,7 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
                 android:text="@string/game_end_badge"
-                android:textColor="@color/lime"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="10sp"
                 android:textStyle="bold" />
 
@@ -1052,7 +1134,7 @@
                 android:fontFamily="sans-serif-condensed"
                 android:gravity="center"
                 android:text="@string/game_end_seeker"
-                android:textColor="@color/text"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="38sp"
                 android:textStyle="bold" />
 
@@ -1063,7 +1145,7 @@
                 android:layout_marginTop="8dp"
                 android:gravity="center"
                 android:text="@string/game_end_reason"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="13sp" />
 
             <LinearLayout
@@ -1088,7 +1170,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-condensed"
                         android:text="28:14"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -1096,14 +1178,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/stat_duration"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="9sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="34dp"
-                    android:background="@color/line" />
+                    android:background="?attr/colorOutlineVariant" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1118,7 +1200,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-condensed"
                         android:text="2 / 4"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -1127,14 +1209,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/stat_left"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="9sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="34dp"
-                    android:background="@color/line" />
+                    android:background="?attr/colorOutlineVariant" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1149,7 +1231,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-condensed"
                         android:text="12"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -1158,7 +1240,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/stat_pings"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="9sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -1185,7 +1267,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-condensed"
                         android:text="0 m"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -1193,14 +1275,14 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/stat_distance"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="9sp" />
                 </LinearLayout>
 
                 <View
                     android:layout_width="1dp"
                     android:layout_height="34dp"
-                    android:background="@color/line" />
+                    android:background="?attr/colorOutlineVariant" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -1215,7 +1297,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-condensed"
                         android:text="0 kcal"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="20sp"
                         android:textStyle="bold" />
 
@@ -1223,7 +1305,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/stat_calories"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="9sp" />
                 </LinearLayout>
             </LinearLayout>
@@ -1240,6 +1322,28 @@
                 app:iconPadding="8dp" />
 
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEndMeetup"
+                style="@style/Widget.Zonenjagd.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/game_end_meetup"
+                app:icon="@drawable/ic_my_location"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnEndChat"
+                style="@style/Widget.Zonenjagd.Button.Secondary"
+                android:layout_width="match_parent"
+                android:layout_height="52dp"
+                android:layout_marginTop="10dp"
+                android:text="@string/chat_title"
+                app:icon="@drawable/ic_chat"
+                app:iconGravity="textStart"
+                app:iconPadding="8dp" />
+
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/btnEndBack"
                 style="@style/Widget.Zonenjagd.Button.Primary"
                 android:layout_width="match_parent"
@@ -1249,7 +1353,132 @@
                 app:icon="@drawable/ic_radar"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
-                app:iconTint="@color/ink" />
-        </LinearLayout>
+                app:iconTint="?attr/colorOnPrimary" />
+                </LinearLayout>
+            </LinearLayout>
+        </ScrollView>
+    </FrameLayout>
+
+    <FrameLayout
+        android:id="@+id/roleRevealOverlay"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_intro_scrim"
+        android:clickable="true"
+        android:focusable="true"
+        android:visibility="gone">
+
+        <FrameLayout
+            android:id="@+id/revealCard"
+            android:layout_width="320dp"
+            android:layout_height="430dp"
+            android:layout_gravity="center">
+
+            <LinearLayout
+                android:id="@+id/revealCover"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_card_highlight"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="26dp">
+
+                <ImageView
+                    android:layout_width="72dp"
+                    android:layout_height="72dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_visibility_off"
+                    app:tint="?attr/colorPrimary" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:letterSpacing="0.2"
+                    android:text="@string/game_reveal_kicker"
+                    android:textColor="?attr/colorPrimary"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:gravity="center"
+                    android:text="@string/game_reveal_tap"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:gravity="center"
+                    android:text="@string/game_reveal_hint"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <LinearLayout
+                android:id="@+id/revealBack"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_card_highlight"
+                android:gravity="center"
+                android:orientation="vertical"
+                android:padding="26dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:id="@+id/revealIcon"
+                    android:layout_width="64dp"
+                    android:layout_height="64dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_search"
+                    app:tint="?attr/colorTertiary" />
+
+                <TextView
+                    android:id="@+id/revealRole"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:fontFamily="sans-serif-condensed"
+                    android:gravity="center"
+                    android:text="@string/game_role_hider"
+                    android:textColor="?attr/colorOnSurface"
+                    android:textSize="38sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:letterSpacing="0.18"
+                    android:text="@string/game_intro_role"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="10sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/revealText"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="16dp"
+                    android:gravity="center"
+                    android:text="@string/game_ice_objective"
+                    android:textColor="?attr/colorOnSurfaceVariant"
+                    android:textSize="14sp" />
+
+                <com.google.android.material.button.MaterialButton
+                    android:id="@+id/btnRevealContinue"
+                    style="@style/Widget.Zonenjagd.Button.Primary"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="22dp"
+                    android:text="@string/game_reveal_continue" />
+            </LinearLayout>
+        </FrameLayout>
     </FrameLayout>
 </FrameLayout>

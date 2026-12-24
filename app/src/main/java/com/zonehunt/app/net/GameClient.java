@@ -21,7 +21,6 @@ import org.eclipse.paho.client.mqttv3.MqttConnectOptions;
 import org.eclipse.paho.client.mqttv3.MqttException;
 import org.eclipse.paho.client.mqttv3.MqttMessage;
 import org.eclipse.paho.client.mqttv3.persist.MemoryPersistence;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -80,6 +79,7 @@ public class GameClient {
     private static final long SHOP_DECOY_DURATION_MS = 45_000L;
     private static final long SHOP_RADAR_DURATION_MS = 10_000L;
     private static final long SHOP_GHOST_PING_BUFFER_MS = 2_000L;
+    private static final long MEETUP_DURATION_MS = 5 * 60_000L;
     private static final int[] ZONE_STAGES = {90, 80, 70, 60, 50, 40, 30, 20, 10};
 
     public interface Listener {
@@ -90,6 +90,10 @@ public class GameClient {
         }
 
         default void onGameEnded(String reason, String winner) {
+        }
+
+        /** The post-round live map was started, stopped or expired. */
+        default void onMeetupChanged() {
         }
 
         default void onPing() {
@@ -225,6 +229,7 @@ public class GameClient {
     private Runnable hidePhaseRunnable;
     private Runnable zoneWatchRunnable;
     private Runnable pingWatchRunnable;
+    private Runnable meetupWatchRunnable;
 
     private final Object chatLock = new Object();
     private final List<ChatMessage> chatMessages = new ArrayList<>();
@@ -357,6 +362,58 @@ public class GameClient {
      */
     public List<Player> getPingSnapshot() {
         return pingSnapshot;
+    }
+
+    public boolean isMeetupActive() {
+        GameRuntime rt = runtime;
+        return rt != null && rt.isMeetupActive();
+    }
+
+    public long getMeetupRemainingMs() {
+        GameRuntime rt = runtime;
+        return rt == null ? 0 : rt.meetupRemainingMs();
+    }
+
+    /**
+     * Opens the post-round live map for five minutes. Any participant may start
+     * it; the host can stop it early. All clients publish heartbeats again while
+     * the phase is active so the markers keep moving.
+     */
+    public boolean startMeetup() {
+        GameRuntime rt = runtime;
+        if (rt == null || !rt.ended) {
+            notifyError(appContext.getString(R.string.game_meetup_not_ended));
+            return false;
+        }
+        if (!connected) {
+            notifyError(appContext.getString(R.string.error_no_connection));
+            return false;
+        }
+        synchronized (stateLock) {
+            if (rt.isMeetupActive()) {
+                return true;
+            }
+            rt.meetupActive = true;
+            rt.meetupEndsAtWallMs = System.currentTimeMillis() + MEETUP_DURATION_MS;
+            rt.meetupStarterId = playerId;
+            rt.meetupStarterName = name;
+        }
+        startMeetupRuntime();
+        publishMeetupEvent(true);
+        return true;
+    }
+
+    /** Host-only early stop for the post-round live map. */
+    public void endMeetupAsHost() {
+        GameRuntime rt = runtime;
+        if (!host || rt == null || !rt.meetupActive) {
+            return;
+        }
+        synchronized (stateLock) {
+            rt.clearMeetup();
+        }
+        stopMeetupRuntime();
+        publishMeetupEvent(false);
     }
 
     public double getRoundDistanceMeters() {
@@ -886,12 +943,13 @@ public class GameClient {
 
     /**
      * Sends a chat line. scope is either ALL or TEAM. Team messages are only
-     * accepted by clients whose role matches the sender role.
+     * accepted by clients whose role matches the sender role. Chat stays
+     * available after the round ends, matching the iOS client.
      */
     public boolean sendChat(String rawText, String scope) {
         GameRuntime rt = runtime;
         Player me = getMe();
-        if (rt == null || rt.ended || me == null || !connected) {
+        if (rt == null || me == null || !connected) {
             return false;
         }
         String text = rawText == null ? "" : rawText.trim();
@@ -1294,6 +1352,11 @@ public class GameClient {
             p.id = pid;
             p.name = cleanName(playerName);
             lobby.players.add(p);
+            if (isAssassinLobbyLocked()) {
+                // A new player changes the target ring. Fall back to the
+                // automatic assignment instead of keeping stale targets.
+                clearAssassinTargetsLocked();
+            }
             lobby.updatedAt = System.currentTimeMillis();
             copy = lobby.copy();
         }
@@ -1317,6 +1380,9 @@ public class GameClient {
                 if (selected.remove(pid)) {
                     lobby.setSeekerIds(selected);
                     lobby.seekerMode = selected.isEmpty() ? "RANDOM" : "PLAYER";
+                }
+                if (isAssassinLobbyLocked()) {
+                    clearAssassinTargetsLocked();
                 }
                 lobby.updatedAt = System.currentTimeMillis();
                 copy = lobby.copy();
@@ -1359,7 +1425,8 @@ public class GameClient {
         }
         LobbySnapshot copy;
         synchronized (stateLock) {
-            if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state)) {
+            if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state)
+                    || isAssassinLobbyLocked()) {
                 return;
             }
             List<String> clean = new ArrayList<>();
@@ -1402,7 +1469,8 @@ public class GameClient {
         }
         LobbySnapshot copy;
         synchronized (stateLock) {
-            if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state) || lobby.players.isEmpty()) {
+            if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state)
+                    || lobby.players.isEmpty() || isAssassinLobbyLocked()) {
                 return;
             }
             int maxSeekers = Math.max(1, lobby.players.size() - 1);
@@ -1433,6 +1501,81 @@ public class GameClient {
     }
 
     /**
+     * Host-only manual target assignment for Assassin. The map must contain a
+     * complete ring: every current player is the target of exactly one other
+     * player and nobody targets themselves.
+     */
+    public void setAssassinTargets(Map<String, String> assignments) {
+        if (!host || assignments == null) {
+            return;
+        }
+        LobbySnapshot copy;
+        synchronized (stateLock) {
+            if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state)
+                    || !isAssassinLobbyLocked()) {
+                return;
+            }
+            Map<String, String> clean = new LinkedHashMap<>();
+            for (Player p : lobby.players) {
+                String targetId = assignments.get(p.id);
+                if (targetId == null || targetId.isEmpty() || targetId.equals(p.id)
+                        || !lobby.hasPlayer(targetId)) {
+                    return;
+                }
+                clean.put(p.id, targetId);
+            }
+            if (clean.size() != lobby.players.size()) {
+                return;
+            }
+            if (new HashSet<>(clean.values()).size() != lobby.players.size()) {
+                return;
+            }
+            for (Player p : lobby.players) {
+                p.targetId = clean.get(p.id);
+            }
+            lobby.seekerMode = "PLAYER";
+            lobby.setSeekerIds(new ArrayList<>());
+            lobby.updatedAt = System.currentTimeMillis();
+            copy = lobby.copy();
+        }
+        publishLobbySnapshot(copy);
+        notifyLobby(copy);
+    }
+
+    /** Host-only random target ring for Assassin. */
+    public void rollRandomAssassinTargets() {
+        if (!host) {
+            return;
+        }
+        LobbySnapshot copy;
+        synchronized (stateLock) {
+            if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state)
+                    || !isAssassinLobbyLocked() || lobby.players.size() < 2) {
+                return;
+            }
+            List<String> ids = new ArrayList<>();
+            for (Player p : lobby.players) {
+                ids.add(p.id);
+            }
+            Collections.shuffle(ids, random);
+            for (int i = 0; i < ids.size(); i++) {
+                Player p = lobby.findPlayer(ids.get(i));
+                if (p != null) {
+                    p.targetId = ids.get((i + 1) % ids.size());
+                }
+            }
+            // Keep the RANDOM marker: unlike a manual ring, a random ring is
+            // secret and must not be shown in full even to the host.
+            lobby.seekerMode = "RANDOM";
+            lobby.setSeekerIds(new ArrayList<>());
+            lobby.updatedAt = System.currentTimeMillis();
+            copy = lobby.copy();
+        }
+        publishLobbySnapshot(copy);
+        notifyLobby(copy);
+    }
+
+    /**
      * Applies changed rules to an existing lobby. Only the host may edit and
      * the round must not have started yet.
      */
@@ -1445,12 +1588,78 @@ public class GameClient {
             if (lobby == null || !LobbySnapshot.STATE_LOBBY.equals(lobby.state)) {
                 return;
             }
+            GameSettings previousSettings = lobby.settings;
+            String previousMode = GameSettings.normalizeMode(previousSettings == null
+                    ? "" : previousSettings.mode);
             lobby.settings = settings.copy();
+            String mode = GameSettings.normalizeMode(lobby.settings.mode);
+            List<String> selected = lobby.seekerIds();
+            if (GameSettings.MODE_ASSASSIN.equals(mode)) {
+                selected.clear();
+                if (!GameSettings.MODE_ASSASSIN.equals(previousMode)) {
+                    clearAssassinTargetsLocked();
+                }
+                if (!hasValidAssassinTargetsLocked(lobby.players)) {
+                    lobby.seekerMode = "RANDOM";
+                }
+            } else {
+                clearAssassinTargetsLocked();
+                int maxSeekers = Math.max(1, lobby.players.size() - 1);
+                while (selected.size() > maxSeekers) {
+                    selected.remove(selected.size() - 1);
+                }
+                lobby.seekerMode = selected.isEmpty() ? "RANDOM" : "PLAYER";
+            }
+            lobby.setSeekerIds(selected);
             lobby.updatedAt = System.currentTimeMillis();
             copy = lobby.copy();
         }
         publishLobbySnapshot(copy);
         notifyLobby(copy);
+    }
+
+    private boolean isAssassinLobbyLocked() {
+        return lobby != null && lobby.settings != null
+                && GameSettings.MODE_ASSASSIN.equals(
+                        GameSettings.normalizeMode(lobby.settings.mode));
+    }
+
+    /** Clears lobby targets without touching the seeker selection. */
+    private void clearAssassinTargetsLocked() {
+        if (lobby == null) {
+            return;
+        }
+        for (Player p : lobby.players) {
+            p.targetId = "";
+        }
+        if (isAssassinLobbyLocked()) {
+            lobby.seekerMode = "RANDOM";
+        }
+    }
+
+    /** True when every player has a different, existing target. */
+    private boolean hasValidAssassinTargetsLocked(List<Player> players) {
+        if (players == null || players.size() < 2) {
+            return false;
+        }
+        Set<String> targets = new HashSet<>();
+        for (Player p : players) {
+            String targetId = p.targetId == null ? "" : p.targetId;
+            if (targetId.isEmpty() || targetId.equals(p.id)) {
+                return false;
+            }
+            boolean found = false;
+            for (Player other : players) {
+                if (other.id != null && other.id.equals(targetId)) {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found || !targets.add(targetId)) {
+                return false;
+            }
+        }
+        return targets.size() == players.size();
     }
 
     private static String idKey(List<String> ids) {
@@ -1624,6 +1833,12 @@ public class GameClient {
             String mode = GameSettings.normalizeMode(activeSettings.mode);
             List<String> chosen = new ArrayList<>();
             if (GameSettings.MODE_ASSASSIN.equals(mode)) {
+                // Reuse a valid ring regardless of whether it was assigned
+                // manually or rolled at random. Only regenerate when the
+                // stored targets are missing or stale.
+                boolean validTargets = hasValidAssassinTargetsLocked(lobby.players);
+                boolean manualTargets = validTargets
+                        && "PLAYER".equals(lobby.seekerMode);
                 for (Player p : lobby.players) {
                     p.role = "ASSASSIN";
                     p.alive = true;
@@ -1634,26 +1849,26 @@ public class GameClient {
                     p.kills = 0;
                     p.infectedAtHuntMs = 0;
                     p.frozenSinceHuntMs = 0;
+                    if (!validTargets) {
+                        p.targetId = "";
+                    }
                 }
-                assignAssassinTargetsLocked(lobby.players);
-                lobby.seekerMode = "RANDOM";
+                if (!validTargets) {
+                    assignAssassinTargetsLocked(lobby.players);
+                }
+                lobby.seekerMode = manualTargets ? "PLAYER" : "RANDOM";
                 lobby.setSeekerIds(chosen);
             } else {
-                if (GameSettings.MODE_CLASSIC.equals(mode)) {
-                    for (String id : lobby.seekerIds()) {
-                        if (lobby.hasPlayer(id) && !chosen.contains(id)) {
-                            chosen.add(id);
-                        }
+                for (String id : lobby.seekerIds()) {
+                    if (lobby.hasPlayer(id) && !chosen.contains(id)) {
+                        chosen.add(id);
                     }
-                    int maxSeekers = Math.max(1, lobby.players.size() - 1);
-                    while (chosen.size() > maxSeekers) {
-                        chosen.remove(chosen.size() - 1);
-                    }
-                    if (chosen.isEmpty()) {
-                        chosen.add(lobby.players.get(random.nextInt(lobby.players.size())).id);
-                    }
-                } else {
-                    // Zombie and ice rounds start with exactly one hunter.
+                }
+                int maxSeekers = Math.max(1, lobby.players.size() - 1);
+                while (chosen.size() > maxSeekers) {
+                    chosen.remove(chosen.size() - 1);
+                }
+                if (chosen.isEmpty()) {
                     chosen.add(lobby.players.get(random.nextInt(lobby.players.size())).id);
                 }
                 for (Player p : lobby.players) {
@@ -1845,6 +2060,9 @@ public class GameClient {
             case "CHAT":
                 handleChatEvent(sender, o);
                 break;
+            case "MEETUP":
+                handleMeetupEvent(sender, o);
+                break;
             case "SHOP":
                 handleShopUse(sender, o);
                 break;
@@ -1927,7 +2145,8 @@ public class GameClient {
 
     private void handleHeartbeatEvent(String sender, JSONObject o) {
         GameRuntime rt = runtime;
-        if (rt == null || rt.ended || sender == null || sender.isEmpty()) {
+        if (rt == null || sender == null || sender.isEmpty()
+                || (rt.ended && !rt.isMeetupActive())) {
             return;
         }
         boolean becameOut = false;
@@ -1945,9 +2164,14 @@ public class GameClient {
                 p.lng = o.optDouble("lng");
                 p.accuracy = (float) o.optDouble("acc", 0);
                 p.hasLocation = true;
-                if (!sender.equals(playerId)) {
+                if (!sender.equals(playerId) && !rt.ended) {
                     recordReplaySample(sender, rt.elapsedMs(), p.lat, p.lng);
                 }
+            }
+            if (rt.ended) {
+                // During the post-round live map only positions matter. The
+                // final roles and elimination state stay frozen.
+                return;
             }
             String hash = o.optString("hash", "");
             if (!hash.isEmpty()) {
@@ -2008,7 +2232,7 @@ public class GameClient {
 
     private void handleChatEvent(String sender, JSONObject o) {
         GameRuntime rt = runtime;
-        if (rt == null || rt.ended) {
+        if (rt == null) {
             return;
         }
         String text = o.optString("text", "").trim();
@@ -2048,6 +2272,135 @@ public class GameClient {
         message.text = text;
         message.timestamp = o.optLong("ts", System.currentTimeMillis());
         addChat(message);
+    }
+
+    private void handleMeetupEvent(String sender, JSONObject o) {
+        GameRuntime rt = runtime;
+        if (rt == null || !rt.ended || sender == null || sender.isEmpty()) {
+            return;
+        }
+        boolean active = o.optBoolean("active", false);
+        if (!active) {
+            String hostId = rt.lobby == null ? "" : rt.lobby.hostId;
+            if (hostId.isEmpty() || !hostId.equals(sender)) {
+                return;
+            }
+            boolean wasActive;
+            synchronized (stateLock) {
+                wasActive = rt.meetupActive;
+                rt.clearMeetup();
+            }
+            if (wasActive) {
+                stopMeetupRuntime();
+                notifyPlayersChanged();
+            }
+            return;
+        }
+        long now = System.currentTimeMillis();
+        long duration = Math.max(30_000L, Math.min(MEETUP_DURATION_MS,
+                o.optLong("durationMs", MEETUP_DURATION_MS)));
+        long endsAt = o.optLong("endsAt", now + duration);
+        if (endsAt <= now || endsAt > now + MEETUP_DURATION_MS + 60_000L) {
+            endsAt = now + duration;
+        }
+        boolean changed = false;
+        synchronized (stateLock) {
+            if (!rt.meetupActive) {
+                rt.meetupActive = true;
+                rt.meetupEndsAtWallMs = endsAt;
+                rt.meetupStarterId = o.optString("starterId", sender);
+                rt.meetupStarterName = o.optString("starterName", "");
+                changed = true;
+            }
+        }
+        if (changed) {
+            startMeetupRuntime();
+        }
+    }
+
+    private void startMeetupRuntime() {
+        GameRuntime rt = runtime;
+        if (rt == null || !rt.isMeetupActive()) {
+            return;
+        }
+        startHeartbeat();
+        startMeetupWatch();
+        notifyMeetupChanged();
+        notifyPlayersChanged();
+    }
+
+    private void stopMeetupRuntime() {
+        stopHeartbeat();
+        stopMeetupWatch();
+        notifyMeetupChanged();
+    }
+
+    private void startMeetupWatch() {
+        stopMeetupWatch();
+        meetupWatchRunnable = new Runnable() {
+            @Override
+            public void run() {
+                GameRuntime rt = runtime;
+                if (rt == null || !rt.meetupActive) {
+                    meetupWatchRunnable = null;
+                    return;
+                }
+                if (!rt.isMeetupActive()) {
+                    synchronized (stateLock) {
+                        if (runtime == rt) {
+                            rt.clearMeetup();
+                        }
+                    }
+                    meetupWatchRunnable = null;
+                    stopHeartbeat();
+                    notifyMeetupChanged();
+                    notifyPlayersChanged();
+                    return;
+                }
+                gameHandler.postDelayed(this, 1000L);
+            }
+        };
+        gameHandler.postDelayed(meetupWatchRunnable, 1000L);
+    }
+
+    private void stopMeetupWatch() {
+        if (meetupWatchRunnable != null) {
+            gameHandler.removeCallbacks(meetupWatchRunnable);
+            meetupWatchRunnable = null;
+        }
+    }
+
+    private void publishMeetupEvent(boolean active) {
+        final int gen = generation;
+        GameRuntime rt = runtime;
+        if (rt == null) {
+            return;
+        }
+        final long endsAt;
+        final String starterId;
+        final String starterName;
+        synchronized (stateLock) {
+            endsAt = rt.meetupEndsAtWallMs;
+            starterId = rt.meetupStarterId;
+            starterName = rt.meetupStarterName;
+        }
+        io.execute(() -> {
+            if (gen != generation) {
+                return;
+            }
+            try {
+                JSONObject event = baseEvent("MEETUP");
+                event.put("active", active);
+                event.put("durationMs", MEETUP_DURATION_MS);
+                if (active) {
+                    event.put("endsAt", endsAt);
+                    event.put("starterId", starterId);
+                    event.put("starterName", starterName);
+                }
+                publishJsonBlocking(eventTopic(), event, false, QOS_STATE);
+            } catch (Exception ignored) {
+            }
+        });
     }
 
     private void handleElimination(String sender, String victimId, String reason) {
@@ -3069,7 +3422,7 @@ public class GameClient {
                 return;
             }
             GameRuntime rt = runtime;
-            if (rt == null || rt.ended || !connected) {
+            if (rt == null || !connected || (rt.ended && !rt.isMeetupActive())) {
                 return;
             }
             try {
@@ -3402,6 +3755,7 @@ public class GameClient {
         stopHostTimers();
         stopLobbyKeepalive();
         stopPhaseWatchers();
+        stopMeetupWatch();
         if (heartbeatRunnable != null) {
             gameHandler.removeCallbacks(heartbeatRunnable);
             heartbeatRunnable = null;
@@ -3434,6 +3788,15 @@ public class GameClient {
             Listener l = listener;
             if (l != null) {
                 l.onGameStarted();
+            }
+        });
+    }
+
+    private void notifyMeetupChanged() {
+        mainHandler.post(() -> {
+            Listener l = listener;
+            if (l != null) {
+                l.onMeetupChanged();
             }
         });
     }

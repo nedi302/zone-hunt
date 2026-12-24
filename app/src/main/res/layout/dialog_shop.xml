@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -32,7 +32,7 @@
                     android:layout_height="wrap_content"
                     android:text="@string/shop_title"
                     android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-                    android:textColor="@color/lime" />
+                    android:textColor="?attr/colorPrimary" />
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -49,7 +49,7 @@
                 android:background="@drawable/bg_pill_lime_soft"
                 android:drawableStart="@drawable/ic_coin"
                 android:drawablePadding="5dp"
-                android:drawableTint="@color/lime"
+                android:drawableTint="?attr/colorPrimary"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="center_vertical"
                 android:paddingStart="11dp"
@@ -57,7 +57,7 @@
                 android:paddingEnd="13dp"
                 android:paddingBottom="7dp"
                 android:text="@string/shop_coins_zero"
-                android:textColor="@color/lime"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="13sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -82,7 +82,7 @@
             android:layout_marginTop="10dp"
             android:gravity="center"
             android:text="@string/shop_coins_note"
-            android:textColor="@color/muted"
+            android:textColor="?attr/colorOnSurfaceVariant"
             android:textSize="10sp" />
     </LinearLayout>
 </ScrollView>

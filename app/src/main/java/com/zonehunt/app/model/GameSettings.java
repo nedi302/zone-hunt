@@ -18,6 +18,8 @@ public class GameSettings {
 
     public int initialRadiusMeters = 350;
     public int shrinkMetersPerMinute = 5;
+    /** Shrink speed is derived from start size and round duration when enabled. */
+    public boolean autoShrink = false;
     public int roundMinutes = 30;
     public int pingIntervalSeconds = 45;
     public int graceSeconds = 30;
@@ -26,6 +28,8 @@ public class GameSettings {
     public boolean teamLive = false;
     /** Enables survival coins and the in-round shop. */
     public boolean shopEnabled = false;
+    /** At round start every player reveals their own role on a flip card. */
+    public boolean roleReveal = true;
 
     /** One of the MODE_* constants. Unknown values fall back to classic. */
     public String mode = MODE_CLASSIC;
@@ -54,12 +58,14 @@ public class GameSettings {
         GameSettings s = new GameSettings();
         s.initialRadiusMeters = initialRadiusMeters;
         s.shrinkMetersPerMinute = shrinkMetersPerMinute;
+        s.autoShrink = autoShrink;
         s.roundMinutes = roundMinutes;
         s.pingIntervalSeconds = pingIntervalSeconds;
         s.graceSeconds = graceSeconds;
         s.hideSeconds = hideSeconds;
         s.teamLive = teamLive;
         s.shopEnabled = shopEnabled;
+        s.roleReveal = roleReveal;
         s.mode = mode;
         s.zombieConversionSeconds = zombieConversionSeconds;
         s.zombieSenseIntervalSeconds = zombieSenseIntervalSeconds;
@@ -102,12 +108,14 @@ public class GameSettings {
         try {
             o.put("radius", initialRadiusMeters);
             o.put("shrink", shrinkMetersPerMinute);
+            o.put("autoShrink", autoShrink);
             o.put("round", roundMinutes);
             o.put("ping", pingIntervalSeconds);
             o.put("grace", graceSeconds);
             o.put("hide", hideSeconds);
             o.put("teamLive", teamLive);
             o.put("shop", shopEnabled);
+            o.put("roleReveal", roleReveal);
             o.put("mode", mode == null ? MODE_CLASSIC : mode);
             o.put("zombieConversion", zombieConversionSeconds);
             o.put("zombieSense", zombieSenseIntervalSeconds);
@@ -128,12 +136,14 @@ public class GameSettings {
         }
         s.initialRadiusMeters = clamp(o.optInt("radius", s.initialRadiusMeters), 100, 2000);
         s.shrinkMetersPerMinute = clamp(o.optInt("shrink", s.shrinkMetersPerMinute), 0, 50);
+        s.autoShrink = o.optBoolean("autoShrink", s.autoShrink);
         s.roundMinutes = clamp(o.optInt("round", s.roundMinutes), 5, 120);
         s.pingIntervalSeconds = clamp(o.optInt("ping", s.pingIntervalSeconds), 10, 300);
         s.graceSeconds = clamp(o.optInt("grace", s.graceSeconds), 5, 120);
         s.hideSeconds = clamp(o.optInt("hide", s.hideSeconds), 5, 120);
         s.teamLive = o.optBoolean("teamLive", s.teamLive);
         s.shopEnabled = o.optBoolean("shop", s.shopEnabled);
+        s.roleReveal = o.optBoolean("roleReveal", s.roleReveal);
         s.mode = normalizeMode(o.optString("mode", MODE_CLASSIC));
         s.zombieConversionSeconds = clamp(o.optInt("zombieConversion", s.zombieConversionSeconds), 5, 60);
         s.zombieSenseIntervalSeconds = clamp(o.optInt("zombieSense", s.zombieSenseIntervalSeconds), 15, 120);

@@ -40,6 +40,7 @@ import com.zonehunt.app.model.ZoneGeometry;
 import com.zonehunt.app.util.Geo;
 import com.zonehunt.app.util.ReplayStore;
 import com.zonehunt.app.util.ReplayTexts;
+import com.zonehunt.app.util.UiUtils;
 import com.zonehunt.app.view.ReplayDotDrawable;
 import com.zonehunt.app.view.ZoneOverlay;
 
@@ -390,7 +391,7 @@ public class ReplayActivity extends AppCompatActivity {
             TextView label = new TextView(this);
             int suffixRes = ReplayTexts.legendSuffixRes(replay.mode, view.track.role);
             label.setText(view.track.name + (suffixRes == 0 ? "" : getString(suffixRes)));
-            label.setTextColor(ContextCompat.getColor(this, R.color.text_soft));
+            label.setTextColor(UiUtils.onSurfaceVariant(this));
             label.setTextSize(11f);
             LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);

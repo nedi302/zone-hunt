@@ -3,7 +3,6 @@ package com.zonehunt.app;
 import android.Manifest;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.graphics.Color;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -67,7 +66,10 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
     private View iceSettings;
     private SwitchMaterial switchTeamLive;
     private SwitchMaterial switchShop;
+    private SwitchMaterial switchRoleReveal;
     private SwitchMaterial switchAssassinPingOnly;
+    private SwitchMaterial switchAutoShrink;
+    private TextView txtAutoShrinkPreview;
     private String currentMode = GameSettings.MODE_CLASSIC;
     private View overlay;
     private TextView overlayStatus;
@@ -134,7 +136,10 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
         iceSettings = findViewById(R.id.iceSettings);
         switchTeamLive = findViewById(R.id.switchTeamLive);
         switchShop = findViewById(R.id.switchShop);
+        switchRoleReveal = findViewById(R.id.switchRoleReveal);
         switchAssassinPingOnly = findViewById(R.id.switchAssassinPingOnly);
+        switchAutoShrink = findViewById(R.id.switchAutoShrink);
+        txtAutoShrinkPreview = findViewById(R.id.txtAutoShrinkPreview);
         overlay = findViewById(R.id.connectingOverlay);
         overlayStatus = findViewById(R.id.txtOverlayStatus);
 
@@ -181,11 +186,15 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
         sliderIceThawHold.setProgress(2);
         sliderIceMelt.setProgress(4);
 
-        bindSlider(sliderRadius, valueRadius, p -> String.format(Locale.getDefault(), "%d m", 100 + p * 50));
+        bindSlider(sliderRadius, valueRadius,
+                p -> String.format(Locale.getDefault(), "%d m", 100 + p * 50),
+                this::updateAutoShrink);
         bindSlider(sliderShrink, valueShrink, p -> p == 0
                 ? getString(R.string.game_static)
                 : String.format(Locale.getDefault(), "%d m/min", p));
-        bindSlider(sliderRound, valueRound, p -> String.format(Locale.getDefault(), "%d min", 5 + p * 5));
+        bindSlider(sliderRound, valueRound,
+                p -> String.format(Locale.getDefault(), "%d min", 5 + p * 5),
+                this::updateAutoShrink);
         bindSlider(sliderPing, valuePing, p -> String.format(Locale.getDefault(), "%d s", 15 + p * 15));
         bindSlider(sliderGrace, valueGrace, p -> String.format(Locale.getDefault(), "%d s", 10 + p * 5));
         bindSlider(sliderHide, valueHide, p -> String.format(Locale.getDefault(), "%d s", 5 + p * 5));
@@ -201,6 +210,9 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
                 p -> String.format(Locale.getDefault(), "%d s", 3 + p));
         bindSlider(sliderIceMelt, valueIceMelt,
                 p -> String.format(Locale.getDefault(), "%d s", 20 + p * 10));
+
+        switchAutoShrink.setOnCheckedChangeListener((buttonView, isChecked) -> updateAutoShrink());
+        updateAutoShrink();
     }
 
     private void setupModeChips() {
@@ -236,14 +248,14 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
             chip.setChipBackgroundColor(new ColorStateList(
                     new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
                     new int[]{
-                            ContextCompat.getColor(this, R.color.lime_soft),
-                            Color.argb(22, 215, 255, 95)
+                            UiUtils.attrColor(this, com.google.android.material.R.attr.colorPrimaryContainer),
+                            UiUtils.attrColor(this, com.google.android.material.R.attr.colorSurfaceContainerHigh)
                     }));
             chip.setTextColor(new ColorStateList(
                     new int[][]{new int[]{android.R.attr.state_checked}, new int[]{}},
                     new int[]{
-                            ContextCompat.getColor(this, R.color.lime),
-                            ContextCompat.getColor(this, R.color.text_soft)
+                            UiUtils.attrColor(this, com.google.android.material.R.attr.colorOnPrimaryContainer),
+                            UiUtils.attrColor(this, com.google.android.material.R.attr.colorOnSurfaceVariant)
                     }));
             chip.setOnClickListener(v -> selectMode(mode));
             modeChips.addView(chip);
@@ -302,7 +314,7 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
         currentMode = GameSettings.normalizeMode(settings.mode);
         setupModeChips();
         sliderRadius.setProgress(progressFor(settings.initialRadiusMeters, 100, 50, 28));
-        sliderShrink.setProgress(progressFor(settings.shrinkMetersPerMinute, 0, 1, 30));
+        sliderShrink.setProgress(progressFor(settings.shrinkMetersPerMinute, 0, 1, 50));
         sliderRound.setProgress(progressFor(settings.roundMinutes, 5, 5, 23));
         sliderPing.setProgress(progressFor(settings.pingIntervalSeconds, 15, 15, 11));
         sliderGrace.setProgress(progressFor(settings.graceSeconds, 10, 5, 17));
@@ -315,7 +327,10 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
         sliderIceMelt.setProgress(progressFor(settings.iceMeltSeconds, 20, 10, 10));
         switchTeamLive.setChecked(settings.teamLive);
         switchShop.setChecked(settings.shopEnabled);
+        switchRoleReveal.setChecked(settings.roleReveal);
         switchAssassinPingOnly.setChecked(settings.assassinTargetPingOnly);
+        switchAutoShrink.setChecked(settings.autoShrink);
+        updateAutoShrink();
         applyModeVisibility();
     }
 
@@ -348,10 +363,18 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
     }
 
     private void bindSlider(SeekBar seekBar, TextView valueView, Formatter formatter) {
+        bindSlider(seekBar, valueView, formatter, null);
+    }
+
+    private void bindSlider(SeekBar seekBar, TextView valueView, Formatter formatter,
+                            Runnable onChange) {
         SeekBar.OnSeekBarChangeListener listener = new SeekBar.OnSeekBarChangeListener() {
             @Override
             public void onProgressChanged(SeekBar seekBar, int progress, boolean fromUser) {
                 valueView.setText(formatter.format(progress));
+                if (onChange != null) {
+                    onChange.run();
+                }
             }
 
             @Override
@@ -366,16 +389,53 @@ public class CreateGameActivity extends AppCompatActivity implements GameClient.
         listener.onProgressChanged(seekBar, seekBar.getProgress(), false);
     }
 
+    private static int calculateAutoShrink(int radiusMeters, int minutes) {
+        if (minutes <= 0) {
+            return 1;
+        }
+        int needed = (int) Math.ceil(
+                (radiusMeters - GameSettings.ABSOLUTE_MIN_RADIUS) / (double) minutes);
+        return Math.max(1, Math.min(50, needed));
+    }
+
+    private void updateAutoShrink() {
+        if (switchAutoShrink == null || txtAutoShrinkPreview == null) {
+            return;
+        }
+        boolean auto = switchAutoShrink.isChecked();
+        sliderShrink.setEnabled(!auto);
+        float alpha = auto ? 0.45f : 1f;
+        sliderShrink.setAlpha(alpha);
+        valueShrink.setAlpha(alpha);
+        if (!auto) {
+            txtAutoShrinkPreview.setVisibility(View.GONE);
+            return;
+        }
+        int radius = 100 + sliderRadius.getProgress() * 50;
+        int minutes = 5 + sliderRound.getProgress() * 5;
+        int shrink = calculateAutoShrink(radius, minutes);
+        sliderShrink.setProgress(shrink);
+        valueShrink.setText(String.format(Locale.getDefault(), "%d m/min", shrink));
+        int endRadius = Math.max(GameSettings.ABSOLUTE_MIN_RADIUS, radius - shrink * minutes);
+        txtAutoShrinkPreview.setText(getString(R.string.create_auto_shrink_preview,
+                shrink, minutes, radius, endRadius));
+        txtAutoShrinkPreview.setVisibility(View.VISIBLE);
+    }
+
     private GameSettings readSettings() {
         GameSettings s = new GameSettings();
         s.initialRadiusMeters = 100 + sliderRadius.getProgress() * 50;
-        s.shrinkMetersPerMinute = sliderShrink.getProgress();
         s.roundMinutes = 5 + sliderRound.getProgress() * 5;
+        s.autoShrink = switchAutoShrink.isChecked();
+        s.shrinkMetersPerMinute = s.autoShrink
+                ? calculateAutoShrink(s.initialRadiusMeters, s.roundMinutes)
+                : sliderShrink.getProgress();
         s.pingIntervalSeconds = 15 + sliderPing.getProgress() * 15;
         s.graceSeconds = 10 + sliderGrace.getProgress() * 5;
         s.hideSeconds = 5 + sliderHide.getProgress() * 5;
         s.teamLive = switchTeamLive.isChecked();
         s.shopEnabled = switchShop.isChecked();
+        s.roleReveal = switchRoleReveal.isChecked();
         s.mode = GameSettings.normalizeMode(currentMode);
         s.zombieConversionSeconds = 5 + sliderZombieConversion.getProgress() * 5;
         s.zombieSenseIntervalSeconds = 15 + sliderZombieSense.getProgress() * 15;

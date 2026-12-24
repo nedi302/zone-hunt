@@ -23,7 +23,8 @@ public final class PlayerStats {
     }
 
     public static double totalDistanceMeters(Context context) {
-        return prefs(context).getFloat(KEY_TOTAL_DISTANCE, 0f);
+        float value = prefs(context).getFloat(KEY_TOTAL_DISTANCE, 0f);
+        return Float.isFinite(value) ? value : 0;
     }
 
     public static int totalCalories(Context context) {
@@ -31,19 +32,37 @@ public final class PlayerStats {
     }
 
     public static void addDistance(Context context, double meters) {
-        if (meters <= 0) {
+        if (!Double.isFinite(meters) || meters <= 0) {
             return;
         }
-        SharedPreferences p = prefs(context);
-        double total = p.getFloat(KEY_TOTAL_DISTANCE, 0f) + meters;
-        p.edit().putFloat(KEY_TOTAL_DISTANCE, (float) total).apply();
+        double total = totalDistanceMeters(context) + meters;
+        if (!Double.isFinite(total)) {
+            return;
+        }
+        prefs(context).edit().putFloat(KEY_TOTAL_DISTANCE, (float) total).apply();
+    }
+
+    /**
+     * Replaces the accumulated distance, for example after a profile transfer.
+     */
+    public static void setTotalDistanceMeters(Context context, double meters) {
+        double safe = Double.isFinite(meters) ? Math.max(0, meters) : 0;
+        prefs(context).edit()
+                .putFloat(KEY_TOTAL_DISTANCE, (float) safe)
+                .apply();
     }
 
     public static int caloriesForMeters(double meters) {
+        if (!Double.isFinite(meters)) {
+            meters = 0;
+        }
         return (int) Math.round(Math.max(0, meters) / 1000.0 * KCAL_PER_KM);
     }
 
     public static String formatKilometers(Context context, double meters) {
+        if (!Double.isFinite(meters)) {
+            meters = 0;
+        }
         return String.format(Locale.getDefault(), "%.1f", Math.max(0, meters) / 1000.0);
     }
 

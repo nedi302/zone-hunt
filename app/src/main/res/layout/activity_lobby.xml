@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <androidx.core.widget.NestedScrollView xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
@@ -28,7 +28,7 @@
                 android:layout_width="44dp"
                 android:layout_height="44dp"
                 android:contentDescription="@string/leave"
-                app:backgroundTint="@color/white_06"
+                app:backgroundTint="?attr/colorSurfaceContainerHigh"
                 app:cornerRadius="14dp"
                 app:icon="@drawable/ic_back"
                 app:iconGravity="textStart"
@@ -46,14 +46,14 @@
                     android:layout_height="wrap_content"
                     android:text="@string/lobby_title"
                     android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-                    android:textColor="@color/lime" />
+                    android:textColor="?attr/colorPrimary" />
 
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-condensed"
                     android:text="@string/lobby_sub"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="23sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -68,7 +68,7 @@
                 android:paddingEnd="12dp"
                 android:paddingBottom="6dp"
                 android:text="@string/host"
-                android:textColor="@color/lime"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="10sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -93,7 +93,7 @@
                     android:layout_weight="1"
                     android:text="@string/join_code_label"
                     android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-                    android:textColor="@color/lime" />
+                    android:textColor="?attr/colorPrimary" />
 
                 <com.google.android.material.button.MaterialButton
                     android:id="@+id/btnCopyCode"
@@ -118,7 +118,7 @@
                 android:includeFontPadding="false"
                 android:letterSpacing="0.32"
                 android:text="0000"
-                android:textColor="@color/lime"
+                android:textColor="?attr/colorPrimary"
                 android:textSize="72sp"
                 android:textStyle="bold" />
 
@@ -127,7 +127,7 @@
                 android:layout_height="wrap_content"
                 android:gravity="center"
                 android:text="@string/lobby_share_code"
-                android:textColor="@color/text_soft"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
 
             <View
@@ -145,7 +145,7 @@
                     android:id="@+id/lobbyProgress"
                     android:layout_width="16dp"
                     android:layout_height="16dp"
-                    android:indeterminateTint="@color/lime" />
+                    android:indeterminateTint="?attr/colorPrimary" />
 
                 <TextView
                     android:id="@+id/txtLobbyStatus"
@@ -154,7 +154,7 @@
                     android:layout_marginStart="10dp"
                     android:layout_weight="1"
                     android:text="@string/lobby_waiting_players"
-                    android:textColor="@color/text_soft"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="12sp" />
 
                 <TextView
@@ -162,7 +162,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="1 / 20"
-                    android:textColor="@color/muted"
+                    android:textColor="?attr/colorOnSurfaceVariant"
                     android:textSize="11sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -204,7 +204,7 @@
                 android:layout_height="22dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_radar"
-                app:tint="@color/lime" />
+                app:tint="?attr/colorPrimary" />
 
             <LinearLayout
                 android:layout_width="0dp"
@@ -218,7 +218,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:text="@string/mode_classic"
-                    android:textColor="@color/text"
+                    android:textColor="?attr/colorOnSurface"
                     android:textSize="14sp"
                     android:textStyle="bold" />
 
@@ -246,7 +246,7 @@
                 android:layout_height="wrap_content"
                 android:text="@string/section_your_call"
                 android:textAppearance="@style/TextAppearance.Zonenjagd.Section"
-                android:textColor="@color/lime" />
+                android:textColor="?attr/colorPrimary" />
 
             <LinearLayout
                 android:id="@+id/seekerRow"
@@ -266,7 +266,7 @@
                     android:layout_height="24dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_search"
-                    app:tint="@color/orange" />
+                    app:tint="?attr/colorTertiary" />
 
                 <LinearLayout
                     android:layout_width="0dp"
@@ -276,10 +276,11 @@
                     android:orientation="vertical">
 
                     <TextView
+                        android:id="@+id/txtSeekerRowTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="@string/lobby_who_seeks"
-                        android:textColor="@color/text"
+                        android:textColor="?attr/colorOnSurface"
                         android:textSize="14sp"
                         android:textStyle="bold" />
 
@@ -289,7 +290,7 @@
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
                         android:text="@string/lobby_not_rolled"
-                        android:textColor="@color/muted"
+                        android:textColor="?attr/colorOnSurfaceVariant"
                         android:textSize="12sp" />
                 </LinearLayout>
 
@@ -298,7 +299,7 @@
                     android:layout_height="20dp"
                     android:contentDescription="@null"
                     android:src="@drawable/ic_chevron_right"
-                    app:tint="@color/muted" />
+                    app:tint="?attr/colorOnSurfaceVariant" />
             </LinearLayout>
 
             <TextView
@@ -337,7 +338,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
                 android:text="@string/lobby_seeker_tip"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="10sp" />
 
             <TextView
@@ -379,7 +380,7 @@
                 app:icon="@drawable/ic_radar"
                 app:iconGravity="textStart"
                 app:iconPadding="8dp"
-                app:iconTint="@color/ink" />
+                app:iconTint="?attr/colorOnPrimary" />
 
             <TextView
                 android:id="@+id/txtStartHint"
@@ -405,7 +406,7 @@
             <ProgressBar
                 android:layout_width="28dp"
                 android:layout_height="28dp"
-                android:indeterminateTint="@color/lime" />
+                android:indeterminateTint="?attr/colorPrimary" />
 
             <TextView
                 android:layout_width="wrap_content"
@@ -413,7 +414,7 @@
                 android:layout_marginTop="12dp"
                 android:fontFamily="sans-serif-condensed"
                 android:text="@string/lobby_host_starts_soon"
-                android:textColor="@color/text"
+                android:textColor="?attr/colorOnSurface"
                 android:textSize="19sp"
                 android:textStyle="bold" />
 
@@ -424,7 +425,7 @@
                 android:layout_marginTop="5dp"
                 android:gravity="center"
                 android:text="@string/lobby_guest_hint"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -441,7 +442,7 @@
                 android:layout_height="20dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_info_circle"
-                app:tint="@color/lime" />
+                app:tint="?attr/colorPrimary" />
 
             <TextView
                 android:id="@+id/txtLobbyInfo"
@@ -450,7 +451,7 @@
                 android:layout_marginStart="12dp"
                 android:layout_weight="1"
                 android:text="@string/lobby_info"
-                android:textColor="@color/muted"
+                android:textColor="?attr/colorOnSurfaceVariant"
                 android:textSize="12sp" />
         </LinearLayout>
     </LinearLayout>
