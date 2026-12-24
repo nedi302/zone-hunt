@@ -397,6 +397,20 @@ struct CreateGameView: View {
                 .tint(Theme.mint)
                 hintText(L10n.t("create_shop_hint"))
             }
+            VStack(alignment: .leading, spacing: 6) {
+                Toggle(isOn: $settings.roleReveal) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(L10n.t("create_role_reveal"))
+                            .font(.system(size: 14, weight: .semibold, design: .rounded))
+                            .foregroundColor(.white)
+                        Text(L10n.t("create_role_reveal_desc"))
+                            .font(.system(size: 11, weight: .medium, design: .rounded))
+                            .foregroundColor(Theme.textSecondary)
+                    }
+                }
+                .tint(Theme.mint)
+                hintText(L10n.t("create_role_reveal_hint"))
+            }
         }
         .padding(16)
         .cardStyle()

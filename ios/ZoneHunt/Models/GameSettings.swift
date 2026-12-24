@@ -18,6 +18,8 @@ struct GameSettings {
     var hideSeconds = 25
     var teamLive = false
     var shopEnabled = false
+    /// At round start every player reveals their own role on a flip card.
+    var roleReveal = true
     var mode = GameSettings.modeClassic
     var zombieConversionSeconds = 15
     var zombieSenseIntervalSeconds = 30
@@ -72,6 +74,7 @@ struct GameSettings {
             "hide": hideSeconds,
             "teamLive": teamLive,
             "shop": shopEnabled,
+            "roleReveal": roleReveal,
             "mode": mode,
             "zombieConversion": zombieConversionSeconds,
             "zombieSense": zombieSenseIntervalSeconds,
@@ -95,6 +98,7 @@ struct GameSettings {
         settings.hideSeconds = clamp(o.int("hide", settings.hideSeconds), 5, 120)
         settings.teamLive = o.boolean("teamLive", settings.teamLive)
         settings.shopEnabled = o.boolean("shop", settings.shopEnabled)
+        settings.roleReveal = o.boolean("roleReveal", settings.roleReveal)
         settings.mode = normalizeMode(o.str("mode", modeClassic))
         settings.zombieConversionSeconds = clamp(o.int("zombieConversion", 15), 5, 60)
         settings.zombieSenseIntervalSeconds = clamp(o.int("zombieSense", 30), 15, 120)

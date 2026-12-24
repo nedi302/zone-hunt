@@ -16,6 +16,7 @@ private enum HomeDestination {
 struct HomeView: View {
     @ObservedObject var client: GameClient
     @ObservedObject var location: LocationService
+    @ObservedObject var social: SocialClient
 
     @State private var tab: HomeTab = .home
     @State private var languageTick = 0
@@ -31,6 +32,7 @@ struct HomeView: View {
     @State private var showCreate = false
     @State private var showJoin = false
     @State private var showReplays = false
+    @State private var showSocial = false
     @State private var pendingDestination: HomeDestination?
     @State private var alert: AppAlert?
 
@@ -108,6 +110,9 @@ struct HomeView: View {
         }
         .sheet(isPresented: $showReplays, onDismiss: { refreshStats() }) {
             ReplayListView()
+        }
+        .sheet(isPresented: $showSocial) {
+            SocialView(social: social)
         }
         .appAlert($alert)
     }
@@ -310,6 +315,21 @@ struct HomeView: View {
                 HStack(spacing: 8) {
                     Image(systemName: "arrow.right.circle.fill")
                     Text(L10n.t("main_join"))
+                }
+            }
+            .buttonStyle(SecondaryButtonStyle())
+            .padding(.top, 10)
+
+            Button {
+                showSocial = true
+            } label: {
+                HStack(spacing: 8) {
+                    Image(systemName: "person.3.fill")
+                    Text(L10n.t("social_entry"))
+                    Spacer(minLength: 0)
+                    Circle()
+                        .fill(social.connected ? Theme.mint : Theme.orange)
+                        .frame(width: 7, height: 7)
                 }
             }
             .buttonStyle(SecondaryButtonStyle())

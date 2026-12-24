@@ -17,6 +17,8 @@ struct GameView: View {
     @State private var codeToken = 0
     @State private var recenter = 0
     @State private var meetupFit = 0
+    @State private var revealDismissed = false
+    @State private var overlayClockStart = Date()
 
     private var runtime: GameRuntime? { client.runtime }
 
@@ -60,6 +62,10 @@ struct GameView: View {
 
                 if codeVisible {
                     codeOverlay
+                }
+
+                TimelineView(.periodic(from: overlayClockStart, by: 0.1)) { _ in
+                    roundStartOverlays(rt)
                 }
             } else {
                 AppBackground()
@@ -679,6 +685,23 @@ struct GameView: View {
         }
     }
 
+    // MARK: - Round start countdown & role reveal
+
+    @ViewBuilder
+    private func roundStartOverlays(_ rt: GameRuntime) -> some View {
+        let elapsed = rt.elapsedMs
+        if !rt.ended, let me = client.me, me.alive, !revealDismissed || elapsed < 3450 {
+            if elapsed < 3450 {
+                RoundCountdownOverlay(elapsedMs: elapsed)
+            } else if rt.lobby.settings.roleReveal && elapsed < 60000 {
+                RoleRevealOverlay(settings: rt.lobby.settings,
+                                  player: me,
+                                  hideSeconds: Int(rt.hidePhaseMs / 1000),
+                                  onDismiss: { revealDismissed = true })
+            }
+        }
+    }
+
     // MARK: - Catch code
 
     private var codeOverlay: some View {
@@ -1074,5 +1097,287 @@ struct ResultStat: View {
             RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .stroke(Theme.border, lineWidth: 1)
         )
+    }
+}
+
+// MARK: - Round countdown overlay
+
+private struct RoundCountdownOverlay: View {
+    let elapsedMs: Int64
+    @State private var scale: CGFloat = 0.82
+
+    private var step: Int {
+        if elapsedMs < 1000 { return 0 }
+        if elapsedMs < 2000 { return 1 }
+        if elapsedMs < 3000 { return 2 }
+        return 3
+    }
+
+    private var number: String {
+        switch step {
+        case 0: return "3"
+        case 1: return "2"
+        case 2: return "1"
+        default: return L10n.t("game_countdown_go")
+        }
+    }
+
+    private var label: String {
+        switch step {
+        case 0, 1, 2: return L10n.t("game_countdown_ready")
+        default: return L10n.t("game_countdown_hunt_on")
+        }
+    }
+
+    private var subtitle: String {
+        switch step {
+        case 0: return L10n.t("game_countdown_here")
+        case 1: return L10n.t("game_countdown_eyes")
+        case 2: return L10n.t("game_countdown_sub")
+        default: return L10n.t("game_countdown_good_luck")
+        }
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color.black.opacity(0.94), Theme.bg.opacity(0.97)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+
+            VStack(spacing: 6) {
+                Text(label.uppercased())
+                    .font(.system(size: 13, weight: .heavy, design: .rounded))
+                    .tracking(2.2)
+                    .foregroundColor(Theme.mint)
+                Text(number)
+                    .font(.system(size: step == 3 ? 58 : 146, weight: .black, design: .rounded))
+                    .foregroundColor(.white)
+                    .monospacedDigit()
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .scaleEffect(scale)
+                    .padding(.vertical, 2)
+                Text(subtitle)
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundColor(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.horizontal, 24)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        }
+        .contentShape(Rectangle())
+        .onAppear {
+            pop()
+        }
+        .onChange(of: step) { _ in
+            pop()
+        }
+    }
+
+    private func pop() {
+        scale = 0.82
+        withAnimation(.easeOut(duration: 0.18)) {
+            scale = 1.0
+        }
+    }
+}
+
+// MARK: - Role reveal overlay
+
+private struct RoleRevealOverlay: View {
+    let settings: GameSettings
+    let player: Player
+    let hideSeconds: Int
+    let onDismiss: () -> Void
+
+    @State private var flipped = false
+    @State private var angle: Double = 0
+    @State private var flipping = false
+    @State private var shown = false
+
+    private var roleKey: String {
+        if settings.isZombie {
+            return player.isZombie ? "game_role_zombie" : "game_role_survivor"
+        }
+        if settings.isAssassin { return "game_role_assassin" }
+        if settings.isIce {
+            return player.isSeeker ? "game_role_ice_hunter" : "game_role_hider"
+        }
+        return player.isSeeker ? "game_role_seeker" : "game_role_hider"
+    }
+
+    private var objectiveKey: String {
+        if settings.isZombie {
+            return player.isZombie ? "game_zombie_objective" : "game_survivor_objective"
+        }
+        if settings.isAssassin { return "game_assassin_objective" }
+        if settings.isIce {
+            return player.isSeeker ? "game_ice_hunter_objective" : "game_ice_objective"
+        }
+        return player.isSeeker ? "game_intro_text_seeker" : "game_intro_text_hider"
+    }
+
+    private var objectiveText: String {
+        if settings.isClassic {
+            return L10n.t(objectiveKey, hideSeconds)
+        }
+        return L10n.t(objectiveKey)
+    }
+
+    private var iconName: String {
+        if settings.isAssassin { return "scope" }
+        if settings.isZombie || settings.isIce {
+            let hunter = settings.isZombie ? player.isZombie : player.isSeeker
+            return hunter ? "magnifyingglass" : "eye.fill"
+        }
+        return player.isSeeker ? "magnifyingglass" : "eye.fill"
+    }
+
+    private var roleColor: Color {
+        return Theme.roleColor(for: player, inSettings: settings)
+    }
+
+    var body: some View {
+        ZStack {
+            LinearGradient(colors: [Color.black.opacity(0.92), Theme.bg.opacity(0.97)],
+                           startPoint: .top, endPoint: .bottom)
+                .ignoresSafeArea()
+
+            ZStack {
+                if !flipped {
+                    coverCard
+                } else {
+                    backCard
+                }
+            }
+            .frame(maxWidth: 320)
+            .frame(height: 430)
+            .rotation3DEffect(.degrees(angle),
+                              axis: (x: 0, y: 1, z: 0),
+                              perspective: 0.75)
+            .padding(.horizontal, 24)
+            .opacity(shown ? 1 : 0)
+        }
+        .contentShape(Rectangle())
+        .onAppear {
+            flipped = false
+            angle = 0
+            flipping = false
+            withAnimation(.easeOut(duration: 0.22)) {
+                shown = true
+            }
+        }
+    }
+
+    private var coverCard: some View {
+        Button {
+            flip()
+        } label: {
+            VStack(spacing: 0) {
+                Image(systemName: "eye.slash.fill")
+                    .font(.system(size: 52, weight: .semibold))
+                    .foregroundColor(Theme.mint)
+                Text(L10n.t("game_reveal_kicker"))
+                    .font(.system(size: 11, weight: .heavy, design: .rounded))
+                    .tracking(2.2)
+                    .foregroundColor(Theme.mint)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 22)
+                Text(L10n.t("game_reveal_tap"))
+                    .font(.system(size: 30, weight: .black, design: .rounded))
+                    .foregroundColor(.white)
+                    .multilineTextAlignment(.center)
+                    .padding(.top, 8)
+                Text(L10n.t("game_reveal_hint"))
+                    .font(.system(size: 13, weight: .medium, design: .rounded))
+                    .foregroundColor(Theme.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.top, 12)
+            }
+            .padding(26)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background(cardBackground)
+            .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private var backCard: some View {
+        VStack(spacing: 0) {
+            ZStack {
+                Circle()
+                    .fill(roleColor.opacity(0.14))
+                    .frame(width: 84, height: 84)
+                Image(systemName: iconName)
+                    .font(.system(size: 34, weight: .bold))
+                    .foregroundColor(roleColor)
+            }
+            Text(L10n.t(roleKey))
+                .font(.system(size: 38, weight: .black, design: .rounded))
+                .foregroundColor(roleColor)
+                .lineLimit(1)
+                .minimumScaleFactor(0.6)
+                .padding(.top, 16)
+            Text(L10n.t("game_intro_role"))
+                .font(.system(size: 10, weight: .heavy, design: .rounded))
+                .tracking(1.8)
+                .foregroundColor(Theme.textSecondary)
+                .padding(.top, 4)
+            Text(objectiveText)
+                .font(.system(size: 14, weight: .medium, design: .rounded))
+                .foregroundColor(Theme.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, 16)
+            Spacer(minLength: 8)
+            Button {
+                onDismiss()
+            } label: {
+                Text(L10n.t("game_reveal_continue"))
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .padding(.top, 12)
+        }
+        .padding(26)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(cardBackground)
+        .contentShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
+    }
+
+    private var cardBackground: some View {
+        RoundedRectangle(cornerRadius: 26, style: .continuous)
+            .fill(
+                LinearGradient(colors: [Theme.surface2, Theme.card],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+            )
+            .overlay(
+                RoundedRectangle(cornerRadius: 26, style: .continuous)
+                    .stroke(Theme.mint.opacity(0.32), lineWidth: 1)
+            )
+            .shadow(color: Theme.mint.opacity(0.12), radius: 22, y: 10)
+    }
+
+    private func flip() {
+        guard !flipped, !flipping else { return }
+        flipping = true
+        withAnimation(.easeIn(duration: 0.18)) {
+            angle = 90
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) {
+            guard !flipped else { return }
+            var transaction = Transaction()
+            transaction.disablesAnimations = true
+            withTransaction(transaction) {
+                flipped = true
+                angle = -90
+            }
+            withAnimation(.easeOut(duration: 0.2)) {
+                angle = 0
+            }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) {
+                flipping = false
+            }
+        }
     }
 }
