@@ -558,6 +558,9 @@ struct LobbyView: View {
                 if settings.shopEnabled {
                     Pill(text: L10n.t("lobby_shop_active"), color: Theme.orange)
                 }
+                if settings.roleReveal {
+                    Pill(text: L10n.t("lobby_role_reveal"), color: Theme.mint)
+                }
             }
 
             Text(L10n.t(modeInfoKey(mode)))

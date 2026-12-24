@@ -253,7 +253,7 @@ struct SocialChatView: View {
         case .direct(let uid, _):
             social.setDMMuted(threadId: social.threadId(for: uid), muted: muted)
         case .group(let gid, _):
-            social.setGroupMuted(gid: gid, muted: muted)
+            social.setGroupMuted(gid, muted: muted)
         }
         showToast(L10n.t(muted ? "social_mute_on" : "social_mute_off"))
     }
