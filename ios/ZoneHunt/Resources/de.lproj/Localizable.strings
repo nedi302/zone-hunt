@@ -582,6 +582,10 @@
 "nav_profile" = "Profil";
 "nav_settings" = "Einstellungen";
 "next_ping" = "Nächster Ping";
+"notif_background_channel_desc" = "Hält die Verbindung für Chat-Nachrichten im Hintergrund aktiv.";
+"notif_background_channel_name" = "Nachrichtendienst";
+"notif_background_text" = "Empfängt Chat-Nachrichten im Hintergrund.";
+"notif_background_title" = "Zone Hunt";
 "notif_channel_desc" = "Rundenstart, Rundenende und die schrumpfende Zone";
 "notif_channel_name" = "Spielereignisse";
 "notif_event_enter_title" = "Event-Ort erreicht";

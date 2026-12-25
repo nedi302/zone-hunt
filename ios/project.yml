@@ -27,8 +27,8 @@ targets:
       path: ZoneHunt/Info.plist
       properties:
         CFBundleDisplayName: Zone Hunt
-        CFBundleShortVersionString: "1.7.7"
-        CFBundleVersion: "24"
+        CFBundleShortVersionString: "1.7.8"
+        CFBundleVersion: "25"
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIUserInterfaceStyle: Dark
@@ -37,14 +37,18 @@ targets:
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait
         ITSAppUsesNonExemptEncryption: false
+        UIBackgroundModes:
+          - fetch
+        BGTaskSchedulerPermittedIdentifiers:
+          - com.zonehunt.app.social-refresh
         NSLocationWhenInUseUsageDescription: >-
           Zone Hunt uses your location to place you on the map and to keep the
           shrinking zone and catch codes fair.
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zonehunt.app
-        MARKETING_VERSION: "1.7.7"
-        CURRENT_PROJECT_VERSION: "24"
+        MARKETING_VERSION: "1.7.8"
+        CURRENT_PROJECT_VERSION: "25"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"

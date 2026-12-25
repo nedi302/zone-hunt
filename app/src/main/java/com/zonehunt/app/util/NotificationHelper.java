@@ -1,6 +1,7 @@
 package com.zonehunt.app.util;
 
 import android.Manifest;
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
@@ -24,6 +25,8 @@ public final class NotificationHelper {
 
     private static final String CHANNEL_ID = "spiel_ereignisse";
     private static final String CHANNEL_SOCIAL = "social_mitteilungen";
+    private static final String CHANNEL_BACKGROUND = "social_hintergrund";
+    public static final int ID_BACKGROUND = 3001;
     private static final int ID_START = 1001;
     private static final int ID_HUNT = 1002;
     private static final int ID_END = 1003;
@@ -55,6 +58,34 @@ public final class NotificationHelper {
         social.setDescription(context.getString(R.string.notif_social_channel_desc));
         social.enableVibration(true);
         manager.createNotificationChannel(social);
+
+        NotificationChannel background = new NotificationChannel(
+                CHANNEL_BACKGROUND,
+                context.getString(R.string.notif_background_channel_name),
+                NotificationManager.IMPORTANCE_LOW);
+        background.setDescription(context.getString(R.string.notif_background_channel_desc));
+        background.setSound(null, null);
+        background.enableVibration(false);
+        manager.createNotificationChannel(background);
+    }
+
+    public static Notification buildBackgroundNotification(Context context) {
+        Intent intent = new Intent(context, MainActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        PendingIntent pending = PendingIntent.getActivity(context, ID_BACKGROUND, intent,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+        return new NotificationCompat.Builder(context, CHANNEL_BACKGROUND)
+                .setSmallIcon(R.drawable.ic_radar)
+                .setContentTitle(context.getString(R.string.notif_background_title))
+                .setContentText(context.getString(R.string.notif_background_text))
+                .setContentIntent(pending)
+                .setOngoing(true)
+                .setSilent(true)
+                .setShowWhen(false)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+                .setForegroundServiceBehavior(NotificationCompat.FOREGROUND_SERVICE_IMMEDIATE)
+                .build();
     }
 
     public static void socialMessage(Context context, int id, String title, String text) {

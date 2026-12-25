@@ -474,7 +474,8 @@ public final class SocialClient {
                 ROOT + "rsvp/+/+/+",
                 ROOT + "checkin/+/+/+",
                 ROOT + "dmdelete/" + myUid + "/+",
-                ROOT + "groupdelete/+/+"
+                ROOT + "groupdelete/+/+",
+                ROOT + "dmto/" + myUid + "/+"
         };
         int[] qos = new int[topics.length];
         for (int i = 0; i < qos.length; i++) {
@@ -968,7 +969,14 @@ public final class SocialClient {
     public List<DirectMessage> getDirectMessages(String friendUid) {
         String thread = threadIdFor(friendUid);
         List<DirectMessage> list = dmMessages.get(thread);
-        return list == null ? new ArrayList<>() : new ArrayList<>(list);
+        if (list == null) {
+            return new ArrayList<>();
+        }
+        // Retained offline messages can arrive in any broker order; sort by
+        // timestamp (stably) so the conversation reads chronologically.
+        List<DirectMessage> sorted = new ArrayList<>(list);
+        sorted.sort(Comparator.comparingLong(m -> m.ts));
+        return sorted;
     }
 
     public boolean sendDM(String friendUid, String rawText) {
@@ -992,6 +1000,10 @@ public final class SocialClient {
             o.put("ts", now);
         } catch (Exception ignored) {
         }
+        if (!publishJson(ROOT + "dmto/" + friendUid + "/" + id, o, true)) {
+            return false;
+        }
+        // Legacy live topic keeps older app versions working while online.
         publishJson(ROOT + "dmto/" + friendUid, o, false);
         seenMessageIds.add(id);
         dmMessages.computeIfAbsent(threadId, k -> new ArrayList<>()).add(message);
@@ -1069,6 +1081,9 @@ public final class SocialClient {
             if (!publishJson(ROOT + "dmdelete/" + friendUid + "/" + target.id, o, true)) {
                 return false;
             }
+            // Remove the retained mailbox copy so an offline recipient never
+            // receives a message that was deleted for everyone.
+            publishClear(ROOT + "dmto/" + friendUid + "/" + target.id, true);
         }
         deletedMessageIds.add(target.id);
         persistDeletedMessageIds();
@@ -1737,9 +1752,14 @@ public final class SocialClient {
             deletedMessageIds.add(messageId);
             persistDeletedMessageIds();
             changed = removeGroupMessageById(gid, messageId, ownerUid);
-        } else if (parts.length == 2 && "dmto".equals(parts[0])) {
+        } else if ((parts.length == 2 || parts.length == 3) && "dmto".equals(parts[0])) {
             if (!myUid.equals(parts[1]) || empty) {
                 return;
+            }
+            // Every retained mailbox copy is acknowledged and cleared as soon
+            // as it reaches the recipient, even when it is a duplicate.
+            if (parts.length == 3) {
+                publishClear(topic, true);
             }
             String fromUid = o.optString("fromUid", "");
             String fromName = o.optString("fromName", "Player");

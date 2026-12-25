@@ -69,17 +69,17 @@ jobs:
           test -d "$APP"
           /usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$APP/Info.plist"
           /usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "$APP/Info.plist"
-          rm -rf Payload "ZoneHunt-1.7.7-unsigned.ipa"
+          rm -rf Payload "ZoneHunt-1.7.8-unsigned.ipa"
           mkdir Payload
           cp -R "$APP" Payload/
-          zip -qry "ZoneHunt-1.7.7-unsigned.ipa" Payload
+          zip -qry "ZoneHunt-1.7.8-unsigned.ipa" Payload
           rm -rf Payload
-          ls -lh "ZoneHunt-1.7.7-unsigned.ipa"
+          ls -lh "ZoneHunt-1.7.8-unsigned.ipa"
 
       - name: Upload IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: ZoneHunt-1.7.7-unsigned-ipa
-          path: ios/ZoneHunt-1.7.7-unsigned.ipa
+          name: ZoneHunt-1.7.8-unsigned-ipa
+          path: ios/ZoneHunt-1.7.8-unsigned.ipa
           if-no-files-found: error
           retention-days: 30

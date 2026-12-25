@@ -177,12 +177,66 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
     // MARK: - Lifecycle
 
     func start() {
-        DispatchQueue.main.async { [weak self] in
-            guard let self = self, !self.started else { return }
-            self.started = true
-            self.startTickTimer()
-            self.runTick()
-            self.connectAsync()
+        if Thread.isMainThread {
+            startOnMain()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.startOnMain()
+            }
+        }
+    }
+
+    private func startOnMain() {
+        guard !started else { return }
+        started = true
+        startTickTimer()
+        runTick()
+        connectAsync()
+    }
+
+    func stop() {
+        if Thread.isMainThread {
+            stopOnMain()
+        } else {
+            DispatchQueue.main.async { [weak self] in
+                self?.stopOnMain()
+            }
+        }
+    }
+
+    private func stopOnMain() {
+        guard started || mqtt != nil || connected || connecting else { return }
+        started = false
+        connecting = false
+        tickTimer?.invalidate()
+        tickTimer = nil
+        reconnectWork?.cancel()
+        reconnectWork = nil
+        connectWork?.cancel()
+        connectWork = nil
+        cleanupClient()
+        if connected {
+            connected = false
+            notifyChanged()
+        }
+    }
+
+    /// Re-reads messages persisted by a background refresh while the main
+    /// client was suspended, so the chat list is current when the app returns.
+    func reloadStoredMessages() {
+        let work = { [weak self] in
+            guard let self = self else { return }
+            self.loadDeletedMessageIds()
+            self.dmMessages.removeAll()
+            self.groupMessages.removeAll()
+            self.seenMessageIds.removeAll()
+            self.loadStoredMessages()
+            self.notifyChanged()
+        }
+        if Thread.isMainThread {
+            work()
+        } else {
+            DispatchQueue.main.async(execute: work)
         }
     }
 
@@ -274,7 +328,8 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             Self.root + "rsvp/+/+/+",
             Self.root + "checkin/+/+/+",
             Self.root + "dmdelete/" + myUid + "/+",
-            Self.root + "groupdelete/+/+"
+            Self.root + "groupdelete/+/+",
+            Self.root + "dmto/" + myUid + "/+"
         ]
         for topic in topics {
             _ = client.subscribe(topic, qos: .qos1)
@@ -732,7 +787,15 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
     }
 
     func directMessages(threadId: String) -> [SocialDirectMessage] {
-        return dmMessages[threadId] ?? []
+        // Retained offline messages can arrive in any broker order; sort by
+        // timestamp while keeping insertion order for equal timestamps.
+        let list = dmMessages[threadId] ?? []
+        return list.enumerated().sorted { left, right in
+            if left.element.ts != right.element.ts {
+                return left.element.ts < right.element.ts
+            }
+            return left.offset < right.offset
+        }.map { $0.element }
     }
 
     @discardableResult
@@ -745,7 +808,7 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
         let message = SocialDirectMessage(id: id, threadId: thread, fromUid: myUid,
                                           fromName: myName, toUid: friendUid,
                                           text: text, ts: now)
-        publishJson(Self.root + "dmto/" + friendUid, [
+        let payload: [String: Any] = [
             "id": id,
             "threadId": thread,
             "fromUid": myUid,
@@ -753,7 +816,13 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             "toUid": friendUid,
             "text": text,
             "ts": now
-        ], retained: false)
+        ]
+        if !publishJson(Self.root + "dmto/" + friendUid + "/" + id,
+                        payload, retained: true) {
+            return false
+        }
+        // Legacy live topic keeps older app versions working while online.
+        publishJson(Self.root + "dmto/" + friendUid, payload, retained: false)
         seenMessageIds.insert(id)
         dmMessages[thread, default: []].append(message)
         persistDirectMessages(thread)
@@ -810,6 +879,9 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
                 "ts": AppTime.wallMs()
             ], retained: true)
             if !ok { return false }
+            // Remove the retained mailbox copy so an offline recipient never
+            // receives a message that was deleted for everyone.
+            publishClear(Self.root + "dmto/" + friendUid + "/" + target.id, retained: true)
         }
         deletedMessageIds.insert(target.id)
         persistDeletedMessageIds()
@@ -1321,8 +1393,13 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             deletedMessageIds.insert(messageId)
             persistDeletedMessageIds()
             changed = removeGroupMessageById(messageId, gid: gid, ownerUid: ownerUid)
-        } else if parts.count == 2 && parts[0] == "dmto" {
+        } else if (parts.count == 2 || parts.count == 3) && parts[0] == "dmto" {
             guard parts[1] == myUid, !empty, let o = o else { return }
+            // Every retained mailbox copy is acknowledged and cleared as soon
+            // as it reaches the recipient, even when it is a duplicate.
+            if parts.count == 3 {
+                publishClear(topic, retained: true)
+            }
             let fromUid = o.str("fromUid", "")
             let fromName = o.str("fromName", "Player")
             let toUid = o.str("toUid", myUid)

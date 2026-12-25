@@ -943,4 +943,8 @@
     <string name="social_event_map_desc">"Carte de l'événement %1$s"</string>
     <string name="social_event_map_hint">"Touche la carte pour ouvrir le lieu exact de l'événement dans ton application de cartes."</string>
     <string name="social_event_map_no_app">"Aucune application de cartes disponible."</string>
+    <string name="notif_background_channel_name">"Service de messages"</string>
+    <string name="notif_background_channel_desc">"Maintient la connexion aux messages de chat active en arrière-plan."</string>
+    <string name="notif_background_title">"Zone Hunt"</string>
+    <string name="notif_background_text">"Réception des messages de chat en arrière-plan."</string>
 </resources>

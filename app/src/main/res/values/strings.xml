@@ -943,4 +943,8 @@
     <string name="social_event_map_desc">"Event map for %1$s"</string>
     <string name="social_event_map_hint">"Tap the map to open the exact event location in your maps app."</string>
     <string name="social_event_map_no_app">"No maps app available."</string>
+    <string name="notif_background_channel_name">"Message service"</string>
+    <string name="notif_background_channel_desc">"Keeps the connection for chat messages active in the background."</string>
+    <string name="notif_background_title">"Zone Hunt"</string>
+    <string name="notif_background_text">"Receiving chat messages in the background."</string>
 </resources>
