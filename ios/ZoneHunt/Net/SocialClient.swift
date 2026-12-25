@@ -96,6 +96,9 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
     private static let uidKey = "social_user_id"
     private static let codeKey = "social_friend_code"
     private static let codeExpiresKey = "social_friend_code_expires"
+    private static let dmMessagesKeyPrefix = "social_dm_messages_"
+    private static let groupMessagesKeyPrefix = "social_group_messages_"
+    private static let deletedMessageIdsKey = "social_deleted_message_ids"
 
     private final class Checkin {
         let name: String
@@ -146,6 +149,7 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
     private var dmMessages: [String: [SocialDirectMessage]] = [:]
     private var groupMessages: [String: [SocialGroupMessage]] = [:]
     private var seenMessageIds: Set<String> = []
+    private var deletedMessageIds: Set<String> = []
     private var eventWindowNotified: Set<String> = []
     private var notifiedCheckins: Set<String> = []
     private var localInside: [String: Bool] = [:]
@@ -166,6 +170,8 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             myUid = stored
         }
         super.init()
+        loadDeletedMessageIds()
+        loadStoredMessages()
     }
 
     // MARK: - Lifecycle
@@ -266,21 +272,27 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             Self.root + "group/+",
             Self.root + "event/+/+",
             Self.root + "rsvp/+/+/+",
-            Self.root + "checkin/+/+/+"
+            Self.root + "checkin/+/+/+",
+            Self.root + "dmdelete/" + myUid + "/+",
+            Self.root + "groupdelete/+/+"
         ]
         for topic in topics {
             _ = client.subscribe(topic, qos: .qos1)
         }
     }
 
-    private func publishJson(_ topic: String, _ object: [String: Any], retained: Bool) {
-        guard let client = mqtt, connected else { return }
-        _ = client.publish(topic, withString: JSON.encode(object), qos: .qos1, retained: retained)
+    @discardableResult
+    private func publishJson(_ topic: String, _ object: [String: Any], retained: Bool) -> Bool {
+        guard let client = mqtt, connected else { return false }
+        let packetId = client.publish(topic, withString: JSON.encode(object), qos: .qos1, retained: retained)
+        return packetId >= 0
     }
 
-    private func publishClear(_ topic: String, retained: Bool) {
-        guard let client = mqtt, connected else { return }
-        _ = client.publish(topic, withString: "", qos: .qos1, retained: retained)
+    @discardableResult
+    private func publishClear(_ topic: String, retained: Bool) -> Bool {
+        guard let client = mqtt, connected else { return false }
+        let packetId = client.publish(topic, withString: "", qos: .qos1, retained: retained)
+        return packetId >= 0
     }
 
     // MARK: - CocoaMQTTDelegate
@@ -702,6 +714,7 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             notifiedCheckins = Set(notifiedCheckins.filter { !$0.hasPrefix(key + "/") })
         }
         groupMessages.removeValue(forKey: gid)
+        persistGroupMessages(gid)
     }
 
     // MARK: - Messages & mutes
@@ -743,6 +756,7 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
         ], retained: false)
         seenMessageIds.insert(id)
         dmMessages[thread, default: []].append(message)
+        persistDirectMessages(thread)
         notifyChanged()
         return true
     }
@@ -771,6 +785,75 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
         ], retained: false)
         seenMessageIds.insert(id)
         groupMessages[gid, default: []].append(message)
+        persistGroupMessages(gid)
+        notifyChanged()
+        return true
+    }
+
+    @discardableResult
+    func deleteDirectMessage(friendUid: String, messageId: String, forEveryone: Bool) -> Bool {
+        if friendUid.isEmpty || messageId.isEmpty { return false }
+        let thread = threadId(for: friendUid)
+        guard let list = dmMessages[thread],
+              let target = list.first(where: { $0.id == messageId }) else {
+            return false
+        }
+        if forEveryone {
+            if target.fromUid != myUid || !connected { return false }
+            let ok = publishJson(Self.root + "dmdelete/" + friendUid + "/" + target.id, [
+                "id": target.id,
+                "threadId": thread,
+                "fromUid": target.fromUid,
+                "fromName": target.fromName,
+                "toUid": friendUid,
+                "deletedBy": myUid,
+                "ts": AppTime.wallMs()
+            ], retained: true)
+            if !ok { return false }
+        }
+        deletedMessageIds.insert(target.id)
+        persistDeletedMessageIds()
+        let updated = list.filter { $0.id != target.id }
+        if updated.isEmpty {
+            dmMessages.removeValue(forKey: thread)
+        } else {
+            dmMessages[thread] = updated
+        }
+        persistDirectMessages(thread)
+        notifyChanged()
+        return true
+    }
+
+    @discardableResult
+    func deleteGroupMessage(gid: String, messageId: String, forEveryone: Bool) -> Bool {
+        if gid.isEmpty || messageId.isEmpty { return false }
+        guard let list = groupMessages[gid],
+              let target = list.first(where: { $0.id == messageId }) else {
+            return false
+        }
+        if forEveryone {
+            if target.fromUid != myUid || !connected || !myGroupIds.contains(gid) {
+                return false
+            }
+            let ok = publishJson(Self.root + "groupdelete/" + gid + "/" + target.id, [
+                "id": target.id,
+                "gid": gid,
+                "fromUid": target.fromUid,
+                "fromName": target.fromName,
+                "deletedBy": myUid,
+                "ts": AppTime.wallMs()
+            ], retained: true)
+            if !ok { return false }
+        }
+        deletedMessageIds.insert(target.id)
+        persistDeletedMessageIds()
+        let updated = list.filter { $0.id != target.id }
+        if updated.isEmpty {
+            groupMessages.removeValue(forKey: gid)
+        } else {
+            groupMessages[gid] = updated
+        }
+        persistGroupMessages(gid)
         notifyChanged()
         return true
     }
@@ -791,6 +874,166 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
     func setGroupMuted(_ gid: String, muted: Bool) {
         defaults.set(muted, forKey: "social_mute_group_" + gid)
         notifyChanged()
+    }
+
+    // MARK: - Chat history persistence & deletion
+
+    private func loadStoredMessages() {
+        let all = defaults.dictionaryRepresentation()
+        for (key, value) in all {
+            guard let json = value as? String else { continue }
+            if key.hasPrefix(Self.dmMessagesKeyPrefix) {
+                let threadId = String(key.dropFirst(Self.dmMessagesKeyPrefix.count))
+                guard let array = Self.decodeObjectArray(json) else { continue }
+                var list: [SocialDirectMessage] = []
+                for o in array {
+                    let id = (o["id"] as? String) ?? ""
+                    let fromUid = (o["fromUid"] as? String) ?? ""
+                    let text = (o["text"] as? String) ?? ""
+                    if id.isEmpty || fromUid.isEmpty || text.isEmpty
+                        || deletedMessageIds.contains(id) {
+                        continue
+                    }
+                    let fromName = (o["fromName"] as? String) ?? "Player"
+                    let toUid = (o["toUid"] as? String) ?? ""
+                    let ts = (o["ts"] as? NSNumber)?.int64Value ?? 0
+                    list.append(SocialDirectMessage(id: id, threadId: threadId,
+                                                    fromUid: fromUid, fromName: fromName,
+                                                    toUid: toUid, text: text, ts: ts))
+                    seenMessageIds.insert(id)
+                }
+                if !list.isEmpty {
+                    dmMessages[threadId] = list
+                }
+            } else if key.hasPrefix(Self.groupMessagesKeyPrefix) {
+                let gid = String(key.dropFirst(Self.groupMessagesKeyPrefix.count))
+                guard let array = Self.decodeObjectArray(json) else { continue }
+                var list: [SocialGroupMessage] = []
+                for o in array {
+                    let id = (o["id"] as? String) ?? ""
+                    let fromUid = (o["fromUid"] as? String) ?? ""
+                    let text = (o["text"] as? String) ?? ""
+                    if id.isEmpty || fromUid.isEmpty || text.isEmpty
+                        || deletedMessageIds.contains(id) {
+                        continue
+                    }
+                    let fromName = (o["fromName"] as? String) ?? "Player"
+                    let ts = (o["ts"] as? NSNumber)?.int64Value ?? 0
+                    list.append(SocialGroupMessage(id: id, gid: gid, fromUid: fromUid,
+                                                   fromName: fromName, text: text, ts: ts))
+                    seenMessageIds.insert(id)
+                }
+                if !list.isEmpty {
+                    groupMessages[gid] = list
+                }
+            }
+        }
+    }
+
+    private static func decodeObjectArray(_ json: String) -> [[String: Any]]? {
+        guard let data = json.data(using: .utf8) else { return nil }
+        guard let raw = try? JSONSerialization.jsonObject(with: data, options: []),
+              let array = raw as? [[String: Any]] else { return nil }
+        return array
+    }
+
+    private func persistDirectMessages(_ threadId: String) {
+        guard let list = dmMessages[threadId], !list.isEmpty else {
+            defaults.removeObject(forKey: Self.dmMessagesKeyPrefix + threadId)
+            return
+        }
+        let array: [[String: Any]] = list.map { message in
+            [
+                "id": message.id,
+                "threadId": message.threadId,
+                "fromUid": message.fromUid,
+                "fromName": message.fromName,
+                "toUid": message.toUid,
+                "text": message.text,
+                "ts": message.ts
+            ]
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: array, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: Self.dmMessagesKeyPrefix + threadId)
+        }
+    }
+
+    private func persistGroupMessages(_ gid: String) {
+        guard let list = groupMessages[gid], !list.isEmpty else {
+            defaults.removeObject(forKey: Self.groupMessagesKeyPrefix + gid)
+            return
+        }
+        let array: [[String: Any]] = list.map { message in
+            [
+                "id": message.id,
+                "gid": message.gid,
+                "fromUid": message.fromUid,
+                "fromName": message.fromName,
+                "text": message.text,
+                "ts": message.ts
+            ]
+        }
+        if let data = try? JSONSerialization.data(withJSONObject: array, options: []),
+           let json = String(data: data, encoding: .utf8) {
+            defaults.set(json, forKey: Self.groupMessagesKeyPrefix + gid)
+        }
+    }
+
+    private func loadDeletedMessageIds() {
+        deletedMessageIds = Set(defaults.stringArray(forKey: Self.deletedMessageIdsKey) ?? [])
+    }
+
+    private func persistDeletedMessageIds() {
+        defaults.set(Array(deletedMessageIds), forKey: Self.deletedMessageIdsKey)
+    }
+
+    private func removeDirectMessageById(_ id: String, ownerUid: String, threadHint: String) -> Bool {
+        var threads: [String] = []
+        if !threadHint.isEmpty && dmMessages[threadHint] != nil {
+            threads.append(threadHint)
+        } else {
+            threads = Array(dmMessages.keys)
+        }
+        for thread in threads {
+            guard let list = dmMessages[thread] else { continue }
+            var removed = false
+            let updated = list.filter { message in
+                let matches = message.id == id
+                    && (ownerUid.isEmpty || ownerUid == message.fromUid)
+                if matches { removed = true }
+                return !matches
+            }
+            if removed {
+                if updated.isEmpty {
+                    dmMessages.removeValue(forKey: thread)
+                } else {
+                    dmMessages[thread] = updated
+                }
+                persistDirectMessages(thread)
+                return true
+            }
+        }
+        return false
+    }
+
+    private func removeGroupMessageById(_ id: String, gid: String, ownerUid: String) -> Bool {
+        guard let list = groupMessages[gid] else { return false }
+        var removed = false
+        let updated = list.filter { message in
+            let matches = message.id == id
+                && (ownerUid.isEmpty || ownerUid == message.fromUid)
+            if matches { removed = true }
+            return !matches
+        }
+        if !removed { return false }
+        if updated.isEmpty {
+            groupMessages.removeValue(forKey: gid)
+        } else {
+            groupMessages[gid] = updated
+        }
+        persistGroupMessages(gid)
+        return true
     }
 
     // MARK: - Events & RSVP
@@ -1062,6 +1305,22 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
                 groupDocs[gid] = group
                 changed = true
             }
+        } else if parts.count == 3 && parts[0] == "dmdelete" {
+            guard parts[1] == myUid, !empty, let o = o else { return }
+            let messageId = parts[2]
+            let ownerUid = o.str("fromUid", "")
+            deletedMessageIds.insert(messageId)
+            persistDeletedMessageIds()
+            changed = removeDirectMessageById(messageId, ownerUid: ownerUid,
+                                              threadHint: o.str("threadId", ""))
+        } else if parts.count == 3 && parts[0] == "groupdelete" {
+            guard !empty, let o = o else { return }
+            let gid = parts[1]
+            let messageId = parts[2]
+            let ownerUid = o.str("fromUid", "")
+            deletedMessageIds.insert(messageId)
+            persistDeletedMessageIds()
+            changed = removeGroupMessageById(messageId, gid: gid, ownerUid: ownerUid)
         } else if parts.count == 2 && parts[0] == "dmto" {
             guard parts[1] == myUid, !empty, let o = o else { return }
             let fromUid = o.str("fromUid", "")
@@ -1077,7 +1336,17 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             if id.isEmpty {
                 id = "r" + String(ts) + fromUid
             }
-            if seenMessageIds.contains(id) || text.isEmpty || fromUid.isEmpty {
+            if o.boolean("deleted", false) {
+                deletedMessageIds.insert(id)
+                persistDeletedMessageIds()
+                if removeDirectMessageById(id, ownerUid: fromUid, threadHint: threadId) {
+                    changed = true
+                }
+                if changed { notifyChanged() }
+                return
+            }
+            if seenMessageIds.contains(id) || deletedMessageIds.contains(id)
+                || text.isEmpty || fromUid.isEmpty {
                 return
             }
             seenMessageIds.insert(id)
@@ -1085,6 +1354,7 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
                                               fromName: fromName, toUid: toUid,
                                               text: text, ts: ts)
             dmMessages[threadId, default: []].append(message)
+            persistDirectMessages(threadId)
             changed = true
             if fromUid != myUid && !isDMMuted(threadId: threadId) {
                 AppNotifications.shared.post(
@@ -1102,13 +1372,24 @@ final class SocialClient: NSObject, ObservableObject, CocoaMQTTDelegate {
             let ts = o.int64("ts", now)
             var id = o.str("id", "")
             if id.isEmpty { id = "r" + String(ts) + fromUid }
-            if seenMessageIds.contains(id) || text.isEmpty || fromUid.isEmpty {
+            if o.boolean("deleted", false) {
+                deletedMessageIds.insert(id)
+                persistDeletedMessageIds()
+                if removeGroupMessageById(id, gid: gid, ownerUid: fromUid) {
+                    changed = true
+                }
+                if changed { notifyChanged() }
+                return
+            }
+            if seenMessageIds.contains(id) || deletedMessageIds.contains(id)
+                || text.isEmpty || fromUid.isEmpty {
                 return
             }
             seenMessageIds.insert(id)
             let message = SocialGroupMessage(id: id, gid: gid, fromUid: fromUid,
                                              fromName: fromName, text: text, ts: ts)
             groupMessages[gid, default: []].append(message)
+            persistGroupMessages(gid)
             changed = true
             if fromUid != myUid && !isGroupMuted(gid) {
                 let name = groupName(gid)

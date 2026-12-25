@@ -11,8 +11,15 @@
 "catch_prompt" = "The hider shows you their 4-digit code.";
 "catches" = "Catches";
 "chat_all" = "Everyone";
+"chat_delete_confirm_title" = "Delete for everyone?";
+"chat_delete_failed" = "Message could not be deleted.";
+"chat_delete_for_everyone" = "Delete for everyone";
+"chat_delete_for_everyone_message" = "This message will be removed for all chat participants.";
+"chat_delete_for_me" = "Delete for me";
 "chat_empty" = "No messages yet.\nWrite the first one.";
 "chat_hint" = "Write a message …";
+"chat_message_actions" = "Message actions";
+"chat_message_deleted" = "Message deleted.";
 "chat_no_connection" = "No connection – message not sent.";
 "chat_send_desc" = "Send";
 "chat_send_failed" = "Message could not be sent.";
@@ -856,6 +863,9 @@
 "social_event_location_missing" = "Current location is not available yet.";
 "social_event_location_none" = "No location selected";
 "social_event_location_required" = "Tap the map to choose a location.";
+"social_event_map_desc" = "Event map for %1$@";
+"social_event_map_hint" = "Tap the map to open the exact event location in Apple Maps.";
+"social_event_map_no_app" = "No maps app available.";
 "social_event_new" = "Create event";
 "social_event_none" = "nobody yet";
 "social_event_opens_at" = "Window opens %1$@";

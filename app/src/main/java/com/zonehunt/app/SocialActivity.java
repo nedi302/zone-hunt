@@ -4,6 +4,8 @@ import android.Manifest;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.res.ColorStateList;
+import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -14,6 +16,7 @@ import android.view.View;
 import android.view.ViewGroup;
 import android.widget.CheckBox;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -25,6 +28,12 @@ import androidx.core.content.ContextCompat;
 
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.dialog.MaterialAlertDialogBuilder;
+
+import org.osmdroid.tileprovider.tilesource.TileSourceFactory;
+import org.osmdroid.util.GeoPoint;
+import org.osmdroid.views.MapView;
+import org.osmdroid.views.overlay.Marker;
+import org.osmdroid.views.overlay.Polygon;
 
 import java.text.DateFormat;
 import java.util.ArrayList;
@@ -58,6 +67,7 @@ public class SocialActivity extends AppCompatActivity {
     private int selectedTab = TAB_FRIENDS;
     private String lastCode = "";
     private final Handler handler = new Handler(Looper.getMainLooper());
+    private final List<MapView> eventMaps = new ArrayList<>();
     private boolean resumed;
 
     private final Runnable tick = new Runnable() {
@@ -128,6 +138,9 @@ public class SocialActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         resumed = true;
+        for (MapView map : eventMaps) {
+            map.onResume();
+        }
         handler.post(tick);
     }
 
@@ -135,6 +148,9 @@ public class SocialActivity extends AppCompatActivity {
     protected void onPause() {
         resumed = false;
         handler.removeCallbacks(tick);
+        for (MapView map : eventMaps) {
+            map.onPause();
+        }
         super.onPause();
     }
 
@@ -142,6 +158,12 @@ public class SocialActivity extends AppCompatActivity {
     protected void onStop() {
         social.removeListener(listener);
         super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        detachEventMaps();
+        super.onDestroy();
     }
 
     private void selectTab(int tab) {
@@ -169,6 +191,7 @@ public class SocialActivity extends AppCompatActivity {
                 ? ContextCompat.getColor(this, R.color.mint)
                 : UiUtils.onSurfaceVariant(this));
         lastCode = social.getFriendCode();
+        detachEventMaps();
         content.removeAllViews();
         if (selectedTab == TAB_FRIENDS) {
             renderFriends();
@@ -654,6 +677,25 @@ public class SocialActivity extends AppCompatActivity {
                     + "  ·  " + event.radiusMeters + " m");
             eventCard.addView(when);
 
+            FrameLayout mapHolder = new FrameLayout(this);
+            mapHolder.setBackgroundResource(R.drawable.bg_soft_field);
+            mapHolder.setClipToOutline(true);
+            mapHolder.addView(createEventMap(event), new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            View mapTap = new View(this);
+            mapTap.setContentDescription(getString(R.string.social_event_map_desc, event.title));
+            mapTap.setOnClickListener(v -> openEventInMaps(event));
+            mapHolder.addView(mapTap, new FrameLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            LinearLayout.LayoutParams mapLp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(176));
+            mapLp.topMargin = dp(8);
+            eventCard.addView(mapHolder, mapLp);
+            TextView mapHint = body(getString(R.string.social_event_map_hint));
+            mapHint.setTextSize(11f);
+            mapHint.setPadding(0, dp(5), 0, 0);
+            eventCard.addView(mapHint);
+
             long windowStart = event.startsAt - 30L * 60L * 1000L;
             long deleteAt = event.startsAt + 15L * 60L * 1000L;
             String status;
@@ -732,5 +774,77 @@ public class SocialActivity extends AppCompatActivity {
             }
             content.addView(eventCard);
         }
+    }
+
+    private MapView createEventMap(SocialClient.GroupEvent event) {
+        MapView map = new MapView(this);
+        map.setTileSource(TileSourceFactory.MAPNIK);
+        map.setMultiTouchControls(false);
+        map.setBuiltInZoomControls(false);
+        map.setTilesScaledToDpi(true);
+        map.setMinZoomLevel(3.0);
+        map.setMaxZoomLevel(20.0);
+        map.setBackgroundColor(Color.TRANSPARENT);
+        GeoPoint point = new GeoPoint(event.lat, event.lng);
+        map.getController().setZoom(eventPreviewZoom(event.lat, event.radiusMeters));
+        map.getController().setCenter(point);
+
+        Marker marker = new Marker(map);
+        marker.setPosition(point);
+        marker.setAnchor(Marker.ANCHOR_CENTER, Marker.ANCHOR_BOTTOM);
+        marker.setIcon(ContextCompat.getDrawable(this, R.drawable.ic_location_pin));
+        marker.setTitle(event.title);
+        map.getOverlays().add(marker);
+
+        Polygon radius = new Polygon(map);
+        radius.setPoints(Polygon.pointsAsCircle(point, Math.max(30, event.radiusMeters)));
+        radius.setFillColor(UiUtils.withAlpha(UiUtils.color(this, R.color.mint), 0.14f));
+        radius.setStrokeColor(UiUtils.withAlpha(UiUtils.color(this, R.color.mint), 0.9f));
+        radius.setStrokeWidth(dp(1.5f));
+        map.getOverlays().add(radius);
+
+        eventMaps.add(map);
+        if (resumed) {
+            map.onResume();
+        }
+        map.invalidate();
+        return map;
+    }
+
+    private double eventPreviewZoom(double lat, int radiusMeters) {
+        double heightPx = dp(176);
+        double visibleMeters = Math.max(220.0, Math.max(30, radiusMeters) * 4.4);
+        double cosLat = Math.max(0.2, Math.cos(Math.toRadians(lat)));
+        double zoom = Math.log(156543.03392 * cosLat * heightPx / visibleMeters) / Math.log(2.0);
+        return Math.max(3.0, Math.min(19.0, zoom));
+    }
+
+    private void openEventInMaps(SocialClient.GroupEvent event) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("geo:" + event.lat + "," + event.lng + "?q="
+                            + event.lat + "," + event.lng
+                            + "(" + Uri.encode(event.title) + ")")));
+            return;
+        } catch (Exception ignored) {
+        }
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW,
+                    Uri.parse("https://www.openstreetmap.org/?mlat=" + event.lat
+                            + "&mlon=" + event.lng + "#map=17/" + event.lat + "/" + event.lng)));
+        } catch (Exception e) {
+            Toast.makeText(this, R.string.social_event_map_no_app, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void detachEventMaps() {
+        for (MapView map : eventMaps) {
+            try {
+                map.onPause();
+                map.onDetach();
+            } catch (Exception ignored) {
+            }
+        }
+        eventMaps.clear();
     }
 }

@@ -854,8 +854,8 @@ struct HomeView: View {
     }
 
     private var appVersion: String {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.6"
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "23"
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.7.7"
+        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "24"
         return "\(version) (\(build))"
     }
 

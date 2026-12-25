@@ -933,4 +933,14 @@
     <string name="game_reveal_tap">"Touche pour retourner"</string>
     <string name="game_reveal_hint">"Toi seul peux voir cette carte. Retourne-la pour révéler ton rôle."</string>
     <string name="game_reveal_continue">"Compris – c’est parti !"</string>
+    <string name="chat_message_actions">"Actions du message"</string>
+    <string name="chat_delete_for_me">"Supprimer pour moi"</string>
+    <string name="chat_delete_for_everyone">"Supprimer pour tout le monde"</string>
+    <string name="chat_delete_confirm_title">"Supprimer pour tout le monde ?"</string>
+    <string name="chat_delete_for_everyone_message">"Ce message sera supprimé pour tous les participants du chat."</string>
+    <string name="chat_message_deleted">"Message supprimé."</string>
+    <string name="chat_delete_failed">"Le message n'a pas pu être supprimé."</string>
+    <string name="social_event_map_desc">"Carte de l'événement %1$s"</string>
+    <string name="social_event_map_hint">"Touche la carte pour ouvrir le lieu exact de l'événement dans ton application de cartes."</string>
+    <string name="social_event_map_no_app">"Aucune application de cartes disponible."</string>
 </resources>

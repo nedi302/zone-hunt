@@ -11,8 +11,15 @@
 "catch_prompt" = "Der Verstecker zeigt dir seinen 4-stelligen Code.";
 "catches" = "Fänge";
 "chat_all" = "Alle";
+"chat_delete_confirm_title" = "Für alle löschen?";
+"chat_delete_failed" = "Nachricht konnte nicht gelöscht werden.";
+"chat_delete_for_everyone" = "Für alle löschen";
+"chat_delete_for_everyone_message" = "Diese Nachricht wird für alle Chat-Teilnehmer entfernt.";
+"chat_delete_for_me" = "Für mich löschen";
 "chat_empty" = "Noch keine Nachrichten.\nSchreib die erste.";
 "chat_hint" = "Nachricht schreiben …";
+"chat_message_actions" = "Nachrichtenaktionen";
+"chat_message_deleted" = "Nachricht gelöscht.";
 "chat_no_connection" = "Keine Verbindung – Nachricht nicht gesendet.";
 "chat_send_desc" = "Senden";
 "chat_send_failed" = "Nachricht konnte nicht gesendet werden.";
@@ -856,6 +863,9 @@
 "social_event_location_missing" = "Aktueller Standort ist noch nicht verfügbar.";
 "social_event_location_none" = "Kein Ort ausgewählt";
 "social_event_location_required" = "Tippe auf die Karte, um einen Ort zu wählen.";
+"social_event_map_desc" = "Event-Karte für %1$@";
+"social_event_map_hint" = "Tippe auf die Karte, um den genauen Event-Ort in Apple Maps zu öffnen.";
+"social_event_map_no_app" = "Keine Karten-App verfügbar.";
 "social_event_new" = "Event erstellen";
 "social_event_none" = "noch niemand";
 "social_event_opens_at" = "Fenster öffnet %1$@";

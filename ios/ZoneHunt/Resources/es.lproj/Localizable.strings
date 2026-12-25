@@ -11,8 +11,15 @@
 "catch_prompt" = "El escondido te muestra su código de 4 dígitos.";
 "catches" = "Capturas";
 "chat_all" = "Todos";
+"chat_delete_confirm_title" = "¿Eliminar para todos?";
+"chat_delete_failed" = "No se pudo eliminar el mensaje.";
+"chat_delete_for_everyone" = "Eliminar para todos";
+"chat_delete_for_everyone_message" = "Este mensaje se eliminará para todos los participantes del chat.";
+"chat_delete_for_me" = "Eliminar para mí";
 "chat_empty" = "Aún no hay mensajes.\nEscribe el primero.";
 "chat_hint" = "Escribe un mensaje…";
+"chat_message_actions" = "Acciones del mensaje";
+"chat_message_deleted" = "Mensaje eliminado.";
 "chat_no_connection" = "Sin conexión: mensaje no enviado.";
 "chat_send_desc" = "Enviar";
 "chat_send_failed" = "No se pudo enviar el mensaje.";
@@ -856,6 +863,9 @@
 "social_event_location_missing" = "La ubicación actual aún no está disponible.";
 "social_event_location_none" = "Sin ubicación seleccionada";
 "social_event_location_required" = "Toca el mapa para elegir una ubicación.";
+"social_event_map_desc" = "Mapa del evento %1$@";
+"social_event_map_hint" = "Toca el mapa para abrir la ubicación exacta del evento en Apple Maps.";
+"social_event_map_no_app" = "No hay ninguna aplicación de mapas disponible.";
 "social_event_new" = "Crear evento";
 "social_event_none" = "todavía nadie";
 "social_event_opens_at" = "La ventana se abre el %1$@";

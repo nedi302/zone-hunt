@@ -11,8 +11,15 @@
 "catch_prompt" = "Le cacheur te montre son code à 4 chiffres.";
 "catches" = "Captures";
 "chat_all" = "Tous";
+"chat_delete_confirm_title" = "Supprimer pour tout le monde ?";
+"chat_delete_failed" = "Le message n’a pas pu être supprimé.";
+"chat_delete_for_everyone" = "Supprimer pour tout le monde";
+"chat_delete_for_everyone_message" = "Ce message sera supprimé pour tous les participants du chat.";
+"chat_delete_for_me" = "Supprimer pour moi";
 "chat_empty" = "Pas encore de messages.\nÉcris le premier.";
 "chat_hint" = "Écris un message…";
+"chat_message_actions" = "Actions du message";
+"chat_message_deleted" = "Message supprimé.";
 "chat_no_connection" = "Pas de connexion : message non envoyé.";
 "chat_send_desc" = "Envoyer";
 "chat_send_failed" = "Le message n’a pas pu être envoyé.";
@@ -856,6 +863,9 @@
 "social_event_location_missing" = "La position actuelle n’est pas encore disponible.";
 "social_event_location_none" = "Aucun lieu sélectionné";
 "social_event_location_required" = "Touche la carte pour choisir un lieu.";
+"social_event_map_desc" = "Carte de l’événement %1$@";
+"social_event_map_hint" = "Touche la carte pour ouvrir le lieu exact de l’événement dans Plans.";
+"social_event_map_no_app" = "Aucune application de cartes disponible.";
 "social_event_new" = "Créer un événement";
 "social_event_none" = "personne pour l’instant";
 "social_event_opens_at" = "La fenêtre s’ouvre le %1$@";

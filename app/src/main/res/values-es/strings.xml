@@ -933,4 +933,14 @@
     <string name="game_reveal_tap">"Toca para girar"</string>
     <string name="game_reveal_hint">"Solo tú puedes ver esta carta. Gírala para revelar tu rol."</string>
     <string name="game_reveal_continue">"¡Entendido, vamos!"</string>
+    <string name="chat_message_actions">"Acciones del mensaje"</string>
+    <string name="chat_delete_for_me">"Eliminar para mí"</string>
+    <string name="chat_delete_for_everyone">"Eliminar para todos"</string>
+    <string name="chat_delete_confirm_title">"¿Eliminar para todos?"</string>
+    <string name="chat_delete_for_everyone_message">"Este mensaje se eliminará para todos los participantes del chat."</string>
+    <string name="chat_message_deleted">"Mensaje eliminado."</string>
+    <string name="chat_delete_failed">"No se pudo eliminar el mensaje."</string>
+    <string name="social_event_map_desc">"Mapa del evento %1$s"</string>
+    <string name="social_event_map_hint">"Toca el mapa para abrir la ubicación exacta del evento en tu app de mapas."</string>
+    <string name="social_event_map_no_app">"No hay ninguna aplicación de mapas disponible."</string>
 </resources>

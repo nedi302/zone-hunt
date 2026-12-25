@@ -933,4 +933,14 @@
     <string name="game_reveal_tap">"Zum Aufdecken tippen"</string>
     <string name="game_reveal_hint">"Nur du siehst diese Karte. Drehe sie um, um deine Rolle aufzudecken."</string>
     <string name="game_reveal_continue">"Verstanden – los geht’s!"</string>
+    <string name="chat_message_actions">"Nachrichtenaktionen"</string>
+    <string name="chat_delete_for_me">"Für mich löschen"</string>
+    <string name="chat_delete_for_everyone">"Für alle löschen"</string>
+    <string name="chat_delete_confirm_title">"Für alle löschen?"</string>
+    <string name="chat_delete_for_everyone_message">"Diese Nachricht wird für alle Chat-Teilnehmer entfernt."</string>
+    <string name="chat_message_deleted">"Nachricht gelöscht."</string>
+    <string name="chat_delete_failed">"Nachricht konnte nicht gelöscht werden."</string>
+    <string name="social_event_map_desc">"Event-Karte für %1$s"</string>
+    <string name="social_event_map_hint">"Tippe auf die Karte, um den genauen Event-Ort in deiner Karten-App zu öffnen."</string>
+    <string name="social_event_map_no_app">"Keine Karten-App verfügbar."</string>
 </resources>

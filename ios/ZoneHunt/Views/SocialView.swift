@@ -1,5 +1,8 @@
 import SwiftUI
 import Combine
+import CoreLocation
+import MapKit
+import UIKit
 
 private enum SocialTab: CaseIterable {
     case friends
@@ -549,6 +552,28 @@ struct SocialView: View {
                 eventMeta(icon: "mappin.and.ellipse", text: L10n.t("social_event_coords", coordText(event.lat), coordText(event.lng)))
                 eventMeta(icon: "circle.dashed", text: L10n.t("social_event_radius_value", event.radiusMeters))
             }
+            Button {
+                openEventInMaps(event)
+            } label: {
+                EventPreviewMapView(coordinate: CLLocationCoordinate2D(latitude: event.lat,
+                                                                        longitude: event.lng),
+                                    radiusMeters: CLLocationDistance(event.radiusMeters),
+                                    title: event.title)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 160)
+                    .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                    .overlay(
+                        RoundedRectangle(cornerRadius: 14, style: .continuous)
+                            .stroke(Theme.border, lineWidth: 1)
+                    )
+                    .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(Text(L10n.t("social_event_map_desc", event.title)))
+            Text(L10n.t("social_event_map_hint"))
+                .font(.system(size: 10, weight: .medium, design: .rounded))
+                .foregroundColor(Theme.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Divider().overlay(Theme.border)
             Text(L10n.t("social_event_rsvp"))
                 .font(.system(size: 10, weight: .heavy, design: .rounded))
@@ -741,6 +766,17 @@ struct SocialView: View {
         return String(format: "%.4f", locale: Locale(identifier: "en_US_POSIX"), value)
     }
 
+    private func openEventInMaps(_ event: SocialEvent) {
+        var components = URLComponents(string: "https://maps.apple.com/")
+        components?.queryItems = [
+            URLQueryItem(name: "ll", value: "\(event.lat),\(event.lng)"),
+            URLQueryItem(name: "q", value: event.title)
+        ]
+        if let url = components?.url {
+            UIApplication.shared.open(url, options: [:], completionHandler: nil)
+        }
+    }
+
     private func eventStatus(_ event: SocialEvent, now: Int64) -> (String, Color) {
         let windowStart = event.startsAt - 30 * 60 * 1000
         let deleteAt = event.startsAt + 15 * 60 * 1000
@@ -866,4 +902,99 @@ private func socialInitials(_ name: String) -> String {
     let first = parts[0].prefix(1)
     let last = parts[parts.count - 1].prefix(1)
     return (String(first) + String(last)).uppercased()
+}
+
+// MARK: - Event map preview
+
+private struct EventPreviewMapView: UIViewRepresentable {
+    let coordinate: CLLocationCoordinate2D
+    let radiusMeters: CLLocationDistance
+    let title: String
+
+    func makeCoordinator() -> Coordinator {
+        return Coordinator()
+    }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let map = MKMapView(frame: .zero)
+        map.delegate = context.coordinator
+        map.isUserInteractionEnabled = false
+        map.isAccessibilityElement = false
+        map.accessibilityElementsHidden = true
+        map.overrideUserInterfaceStyle = .dark
+        map.pointOfInterestFilter = .excludingAll
+        map.showsCompass = false
+        map.showsScale = false
+        map.showsTraffic = false
+        map.isRotateEnabled = false
+        map.isPitchEnabled = false
+        context.coordinator.apply(map, coordinate: coordinate,
+                                  radiusMeters: radiusMeters, title: title)
+        return map
+    }
+
+    func updateUIView(_ map: MKMapView, context: Context) {
+        context.coordinator.apply(map, coordinate: coordinate,
+                                  radiusMeters: radiusMeters, title: title)
+    }
+
+    final class Coordinator: NSObject, MKMapViewDelegate {
+        private var signature: String = ""
+        private var circle: MKCircle?
+        private var pin: MKPointAnnotation?
+
+        func apply(_ map: MKMapView, coordinate: CLLocationCoordinate2D,
+                   radiusMeters: CLLocationDistance, title: String) {
+            let radius = max(30.0, radiusMeters)
+            let nextSignature = "\(coordinate.latitude),\(coordinate.longitude),\(radius),\(title)"
+            if nextSignature == signature { return }
+            signature = nextSignature
+
+            if let oldCircle = circle {
+                map.removeOverlay(oldCircle)
+            }
+            if let oldPin = pin {
+                map.removeAnnotation(oldPin)
+            }
+            let overlay = MKCircle(center: coordinate, radius: radius)
+            map.addOverlay(overlay, level: .aboveRoads)
+            circle = overlay
+
+            let annotation = MKPointAnnotation()
+            annotation.coordinate = coordinate
+            annotation.title = title
+            map.addAnnotation(annotation)
+            pin = annotation
+
+            let span = max(220.0, radius * 2.8)
+            let region = MKCoordinateRegion(center: coordinate,
+                                            latitudinalMeters: span,
+                                            longitudinalMeters: span)
+            map.setRegion(region, animated: false)
+        }
+
+        func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+            guard let circle = overlay as? MKCircle else {
+                return MKOverlayRenderer(overlay: overlay)
+            }
+            let renderer = MKCircleRenderer(circle: circle)
+            renderer.fillColor = UIColor(red: 0.463, green: 0.902, blue: 0.765, alpha: 0.16)
+            renderer.strokeColor = UIColor(red: 0.463, green: 0.902, blue: 0.765, alpha: 0.9)
+            renderer.lineWidth = 1.5
+            return renderer
+        }
+
+        func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+            guard annotation is MKPointAnnotation else { return nil }
+            let identifier = "eventPreviewPin"
+            let view = (mapView.dequeueReusableAnnotationView(withIdentifier: identifier)
+                        as? MKMarkerAnnotationView)
+                ?? MKMarkerAnnotationView(annotation: annotation, reuseIdentifier: identifier)
+            view.annotation = annotation
+            view.markerTintColor = UIColor(red: 0.463, green: 0.902, blue: 0.765, alpha: 1.0)
+            view.glyphTintColor = UIColor(red: 0.02, green: 0.10, blue: 0.07, alpha: 1.0)
+            view.canShowCallout = false
+            return view
+        }
+    }
 }

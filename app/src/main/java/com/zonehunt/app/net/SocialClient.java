@@ -62,6 +62,9 @@ public final class SocialClient {
     private static final String PREF_CODE = "social_friend_code";
     private static final String PREF_CODE_EXPIRES = "social_friend_code_expires";
     private static final String PREF_NAME = "player_name";
+    private static final String PREF_DM_MESSAGES_PREFIX = "social_dm_messages_";
+    private static final String PREF_GROUP_MESSAGES_PREFIX = "social_group_messages_";
+    private static final String PREF_DELETED_MESSAGE_IDS = "social_deleted_message_ids";
     private static final String ROOT = "zonenjagd/v1/social/";
     private static final String[] BROKER_URIS = {
             "ssl://mqtt-dashboard.com:8883",
@@ -257,6 +260,7 @@ public final class SocialClient {
     private final Map<String, List<DirectMessage>> dmMessages = new HashMap<>();
     private final Map<String, List<GroupMessage>> groupMessages = new HashMap<>();
     private final Set<String> seenMessageIds = new HashSet<>();
+    private final Set<String> deletedMessageIds = new HashSet<>();
     private final Set<String> eventWindowNotified = new HashSet<>();
     private final Set<String> notifiedCheckins = new HashSet<>();
     private final Map<String, Boolean> localInside = new HashMap<>();
@@ -311,6 +315,8 @@ public final class SocialClient {
             prefs.edit().putString(PREF_UID, stored).apply();
         }
         myUid = stored;
+        loadDeletedMessageIds();
+        loadStoredMessages();
     }
 
     public void start() {
@@ -466,7 +472,9 @@ public final class SocialClient {
                 ROOT + "group/+",
                 ROOT + "event/+/+",
                 ROOT + "rsvp/+/+/+",
-                ROOT + "checkin/+/+/+"
+                ROOT + "checkin/+/+/+",
+                ROOT + "dmdelete/" + myUid + "/+",
+                ROOT + "groupdelete/+/+"
         };
         int[] qos = new int[topics.length];
         for (int i = 0; i < qos.length; i++) {
@@ -942,6 +950,7 @@ public final class SocialClient {
             }
         }
         groupMessages.remove(gid);
+        clearStoredGroupMessages(gid);
     }
 
     // ------------------------------------------------------------------
@@ -986,6 +995,7 @@ public final class SocialClient {
         publishJson(ROOT + "dmto/" + friendUid, o, false);
         seenMessageIds.add(id);
         dmMessages.computeIfAbsent(threadId, k -> new ArrayList<>()).add(message);
+        persistDirectMessages(threadId);
         notifyChanged();
         return true;
     }
@@ -1017,6 +1027,103 @@ public final class SocialClient {
         publishJson(ROOT + "groupchat/" + gid, o, false);
         seenMessageIds.add(id);
         groupMessages.computeIfAbsent(gid, k -> new ArrayList<>()).add(message);
+        persistGroupMessages(gid);
+        notifyChanged();
+        return true;
+    }
+
+    public boolean deleteDirectMessage(String friendUid, String messageId, boolean forEveryone) {
+        if (friendUid == null || friendUid.isEmpty() || messageId == null || messageId.isEmpty()) {
+            return false;
+        }
+        String thread = threadIdFor(friendUid);
+        List<DirectMessage> list = dmMessages.get(thread);
+        if (list == null) {
+            return false;
+        }
+        DirectMessage target = null;
+        for (DirectMessage message : list) {
+            if (message.id.equals(messageId)) {
+                target = message;
+                break;
+            }
+        }
+        if (target == null) {
+            return false;
+        }
+        if (forEveryone) {
+            if (!myUid.equals(target.fromUid) || !connected) {
+                return false;
+            }
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", target.id);
+                o.put("threadId", thread);
+                o.put("fromUid", target.fromUid);
+                o.put("fromName", target.fromName);
+                o.put("toUid", friendUid);
+                o.put("deletedBy", myUid);
+                o.put("ts", System.currentTimeMillis());
+            } catch (Exception ignored) {
+            }
+            if (!publishJson(ROOT + "dmdelete/" + friendUid + "/" + target.id, o, true)) {
+                return false;
+            }
+        }
+        deletedMessageIds.add(target.id);
+        persistDeletedMessageIds();
+        list.remove(target);
+        if (list.isEmpty()) {
+            dmMessages.remove(thread);
+        }
+        persistDirectMessages(thread);
+        notifyChanged();
+        return true;
+    }
+
+    public boolean deleteGroupMessage(String gid, String messageId, boolean forEveryone) {
+        if (gid == null || gid.isEmpty() || messageId == null || messageId.isEmpty()) {
+            return false;
+        }
+        List<GroupMessage> list = groupMessages.get(gid);
+        if (list == null) {
+            return false;
+        }
+        GroupMessage target = null;
+        for (GroupMessage message : list) {
+            if (message.id.equals(messageId)) {
+                target = message;
+                break;
+            }
+        }
+        if (target == null) {
+            return false;
+        }
+        if (forEveryone) {
+            if (!myUid.equals(target.fromUid) || !connected || !myGroupIds.contains(gid)) {
+                return false;
+            }
+            JSONObject o = new JSONObject();
+            try {
+                o.put("id", target.id);
+                o.put("gid", gid);
+                o.put("fromUid", target.fromUid);
+                o.put("fromName", target.fromName);
+                o.put("deletedBy", myUid);
+                o.put("ts", System.currentTimeMillis());
+            } catch (Exception ignored) {
+            }
+            if (!publishJson(ROOT + "groupdelete/" + gid + "/" + target.id, o, true)) {
+                return false;
+            }
+        }
+        deletedMessageIds.add(target.id);
+        persistDeletedMessageIds();
+        list.remove(target);
+        if (list.isEmpty()) {
+            groupMessages.remove(gid);
+        }
+        persistGroupMessages(gid);
         notifyChanged();
         return true;
     }
@@ -1037,6 +1144,202 @@ public final class SocialClient {
     public void setGroupMuted(String gid, boolean muted) {
         prefs.edit().putBoolean("social_mute_group_" + gid, muted).apply();
         notifyChanged();
+    }
+
+    // ------------------------------------------------------------------
+    // Chat history persistence & message deletion
+    // ------------------------------------------------------------------
+
+    private void loadStoredMessages() {
+        Map<String, ?> all = prefs.getAll();
+        for (Map.Entry<String, ?> entry : all.entrySet()) {
+            String key = entry.getKey();
+            Object value = entry.getValue();
+            if (!(value instanceof String)) {
+                continue;
+            }
+            if (key.startsWith(PREF_DM_MESSAGES_PREFIX)) {
+                String threadId = key.substring(PREF_DM_MESSAGES_PREFIX.length());
+                try {
+                    JSONArray array = new JSONArray((String) value);
+                    List<DirectMessage> list = new ArrayList<>();
+                    for (int i = 0; i < array.length(); i++) {
+                        JSONObject o = array.optJSONObject(i);
+                        if (o == null) {
+                            continue;
+                        }
+                        String id = o.optString("id", "");
+                        String fromUid = o.optString("fromUid", "");
+                        String text = o.optString("text", "");
+                        if (id.isEmpty() || fromUid.isEmpty() || text.isEmpty()
+                                || deletedMessageIds.contains(id)) {
+                            continue;
+                        }
+                        list.add(new DirectMessage(id, threadId, fromUid,
+                                o.optString("fromName", "Player"),
+                                o.optString("toUid", ""), text,
+                                o.optLong("ts", 0L)));
+                        seenMessageIds.add(id);
+                    }
+                    if (!list.isEmpty()) {
+                        dmMessages.put(threadId, list);
+                    }
+                } catch (Exception ignored) {
+                }
+            } else if (key.startsWith(PREF_GROUP_MESSAGES_PREFIX)) {
+                String gid = key.substring(PREF_GROUP_MESSAGES_PREFIX.length());
+                try {
+                    JSONArray array = new JSONArray((String) value);
+                    List<GroupMessage> list = new ArrayList<>();
+                    for (int i = 0; i < array.length(); i++) {
+                        JSONObject o = array.optJSONObject(i);
+                        if (o == null) {
+                            continue;
+                        }
+                        String id = o.optString("id", "");
+                        String fromUid = o.optString("fromUid", "");
+                        String text = o.optString("text", "");
+                        if (id.isEmpty() || fromUid.isEmpty() || text.isEmpty()
+                                || deletedMessageIds.contains(id)) {
+                            continue;
+                        }
+                        list.add(new GroupMessage(id, gid, fromUid,
+                                o.optString("fromName", "Player"), text,
+                                o.optLong("ts", 0L)));
+                        seenMessageIds.add(id);
+                    }
+                    if (!list.isEmpty()) {
+                        groupMessages.put(gid, list);
+                    }
+                } catch (Exception ignored) {
+                }
+            }
+        }
+    }
+
+    private void persistDirectMessages(String threadId) {
+        List<DirectMessage> list = dmMessages.get(threadId);
+        if (list == null || list.isEmpty()) {
+            prefs.edit().remove(PREF_DM_MESSAGES_PREFIX + threadId).apply();
+            return;
+        }
+        JSONArray array = new JSONArray();
+        try {
+            for (DirectMessage message : list) {
+                JSONObject o = new JSONObject();
+                o.put("id", message.id);
+                o.put("threadId", message.threadId);
+                o.put("fromUid", message.fromUid);
+                o.put("fromName", message.fromName);
+                o.put("toUid", message.toUid);
+                o.put("text", message.text);
+                o.put("ts", message.ts);
+                array.put(o);
+            }
+        } catch (Exception ignored) {
+        }
+        prefs.edit().putString(PREF_DM_MESSAGES_PREFIX + threadId, array.toString()).apply();
+    }
+
+    private void persistGroupMessages(String gid) {
+        List<GroupMessage> list = groupMessages.get(gid);
+        if (list == null || list.isEmpty()) {
+            prefs.edit().remove(PREF_GROUP_MESSAGES_PREFIX + gid).apply();
+            return;
+        }
+        JSONArray array = new JSONArray();
+        try {
+            for (GroupMessage message : list) {
+                JSONObject o = new JSONObject();
+                o.put("id", message.id);
+                o.put("gid", message.gid);
+                o.put("fromUid", message.fromUid);
+                o.put("fromName", message.fromName);
+                o.put("text", message.text);
+                o.put("ts", message.ts);
+                array.put(o);
+            }
+        } catch (Exception ignored) {
+        }
+        prefs.edit().putString(PREF_GROUP_MESSAGES_PREFIX + gid, array.toString()).apply();
+    }
+
+    private void loadDeletedMessageIds() {
+        deletedMessageIds.clear();
+        Set<String> stored = prefs.getStringSet(PREF_DELETED_MESSAGE_IDS, null);
+        if (stored != null) {
+            for (String id : stored) {
+                if (id != null && !id.isEmpty()) {
+                    deletedMessageIds.add(id);
+                }
+            }
+        }
+    }
+
+    private void persistDeletedMessageIds() {
+        prefs.edit().putStringSet(PREF_DELETED_MESSAGE_IDS,
+                new HashSet<>(deletedMessageIds)).apply();
+    }
+
+    private void clearStoredGroupMessages(String gid) {
+        prefs.edit().remove(PREF_GROUP_MESSAGES_PREFIX + gid).apply();
+    }
+
+    private boolean removeDirectMessageById(String id, String ownerUid, String threadHint) {
+        List<String> threads = new ArrayList<>();
+        if (threadHint != null && !threadHint.isEmpty() && dmMessages.containsKey(threadHint)) {
+            threads.add(threadHint);
+        } else {
+            threads.addAll(dmMessages.keySet());
+        }
+        boolean removed = false;
+        for (String thread : threads) {
+            List<DirectMessage> list = dmMessages.get(thread);
+            if (list == null) {
+                continue;
+            }
+            for (int i = list.size() - 1; i >= 0; i--) {
+                DirectMessage message = list.get(i);
+                if (message.id.equals(id)
+                        && (ownerUid == null || ownerUid.isEmpty()
+                        || ownerUid.equals(message.fromUid))) {
+                    list.remove(i);
+                    removed = true;
+                }
+            }
+            if (removed) {
+                if (list.isEmpty()) {
+                    dmMessages.remove(thread);
+                }
+                persistDirectMessages(thread);
+                break;
+            }
+        }
+        return removed;
+    }
+
+    private boolean removeGroupMessageById(String gid, String id, String ownerUid) {
+        List<GroupMessage> list = groupMessages.get(gid);
+        if (list == null) {
+            return false;
+        }
+        boolean removed = false;
+        for (int i = list.size() - 1; i >= 0; i--) {
+            GroupMessage message = list.get(i);
+            if (message.id.equals(id)
+                    && (ownerUid == null || ownerUid.isEmpty()
+                    || ownerUid.equals(message.fromUid))) {
+                list.remove(i);
+                removed = true;
+            }
+        }
+        if (removed) {
+            if (list.isEmpty()) {
+                groupMessages.remove(gid);
+            }
+            persistGroupMessages(gid);
+        }
+        return removed;
     }
 
     // ------------------------------------------------------------------
@@ -1414,6 +1717,26 @@ public final class SocialClient {
                     changed = true;
                 }
             }
+        } else if (parts.length == 3 && "dmdelete".equals(parts[0])) {
+            if (!myUid.equals(parts[1]) || empty) {
+                return;
+            }
+            String messageId = parts[2];
+            String ownerUid = o.optString("fromUid", "");
+            deletedMessageIds.add(messageId);
+            persistDeletedMessageIds();
+            changed = removeDirectMessageById(messageId, ownerUid,
+                    o.optString("threadId", ""));
+        } else if (parts.length == 3 && "groupdelete".equals(parts[0])) {
+            if (empty) {
+                return;
+            }
+            String gid = parts[1];
+            String messageId = parts[2];
+            String ownerUid = o.optString("fromUid", "");
+            deletedMessageIds.add(messageId);
+            persistDeletedMessageIds();
+            changed = removeGroupMessageById(gid, messageId, ownerUid);
         } else if (parts.length == 2 && "dmto".equals(parts[0])) {
             if (!myUid.equals(parts[1]) || empty) {
                 return;
@@ -1430,14 +1753,27 @@ public final class SocialClient {
             if (id.isEmpty()) {
                 id = "r" + o.optLong("ts", System.currentTimeMillis()) + fromUid;
             }
+            if (o.optBoolean("deleted", false)) {
+                deletedMessageIds.add(id);
+                persistDeletedMessageIds();
+                if (removeDirectMessageById(id, fromUid, threadId)) {
+                    changed = true;
+                }
+                if (changed) {
+                    notifyChanged();
+                }
+                return;
+            }
             long ts = o.optLong("ts", System.currentTimeMillis());
-            if (seenMessageIds.contains(id) || text.isEmpty() || fromUid.isEmpty()) {
+            if (seenMessageIds.contains(id) || deletedMessageIds.contains(id)
+                    || text.isEmpty() || fromUid.isEmpty()) {
                 return;
             }
             seenMessageIds.add(id);
             DirectMessage message = new DirectMessage(id, threadId, fromUid, fromName,
                     toUid, text, ts);
             dmMessages.computeIfAbsent(threadId, k -> new ArrayList<>()).add(message);
+            persistDirectMessages(threadId);
             changed = true;
             if (!fromUid.equals(myUid) && !isDMMuted(threadId)) {
                 NotificationHelper.socialMessage(appContext,
@@ -1459,12 +1795,25 @@ public final class SocialClient {
             if (id.isEmpty()) {
                 id = "r" + ts + fromUid;
             }
-            if (seenMessageIds.contains(id) || text.isEmpty() || fromUid.isEmpty()) {
+            if (o.optBoolean("deleted", false)) {
+                deletedMessageIds.add(id);
+                persistDeletedMessageIds();
+                if (removeGroupMessageById(gid, id, fromUid)) {
+                    changed = true;
+                }
+                if (changed) {
+                    notifyChanged();
+                }
+                return;
+            }
+            if (seenMessageIds.contains(id) || deletedMessageIds.contains(id)
+                    || text.isEmpty() || fromUid.isEmpty()) {
                 return;
             }
             seenMessageIds.add(id);
             GroupMessage message = new GroupMessage(id, gid, fromUid, fromName, text, ts);
             groupMessages.computeIfAbsent(gid, k -> new ArrayList<>()).add(message);
+            persistGroupMessages(gid);
             changed = true;
             if (!fromUid.equals(myUid) && !isGroupMuted(gid)) {
                 String groupName = getGroupName(gid);

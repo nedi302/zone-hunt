@@ -7,6 +7,7 @@ import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.EditText;
+import android.widget.ImageButton;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
@@ -15,9 +16,11 @@ import android.widget.Toast;
 import androidx.appcompat.app.AppCompatActivity;
 
 import com.google.android.material.button.MaterialButton;
+import com.google.android.material.dialog.MaterialAlertDialogBuilder;
 import com.google.android.material.switchmaterial.SwitchMaterial;
 
 import java.text.DateFormat;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -135,7 +138,7 @@ public class SocialChatActivity extends AppCompatActivity {
                 boolean mine = m.fromUid.equals(myUid);
                 String meta = (mine ? getString(R.string.you) : m.fromName)
                         + " · " + time.format(new Date(m.ts));
-                addBubble(meta, m.text, mine);
+                addBubble(meta, m.text, mine, m.id);
             }
         } else {
             if (dm.isEmpty()) {
@@ -143,7 +146,7 @@ public class SocialChatActivity extends AppCompatActivity {
             }
             for (SocialClient.DirectMessage m : dm) {
                 boolean mine = m.fromUid.equals(myUid);
-                addBubble(time.format(new Date(m.ts)), m.text, mine);
+                addBubble(time.format(new Date(m.ts)), m.text, mine, m.id);
             }
         }
         scroll.post(() -> scroll.fullScroll(View.FOCUS_DOWN));
@@ -159,14 +162,30 @@ public class SocialChatActivity extends AppCompatActivity {
         messages.addView(empty);
     }
 
-    private void addBubble(String meta, String text, boolean mine) {
+    private void addBubble(String meta, String text, boolean mine, String messageId) {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(mine ? Gravity.END : Gravity.START);
+        row.setGravity(Gravity.CENTER_VERTICAL | (mine ? Gravity.END : Gravity.START));
         LinearLayout.LayoutParams rowLp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         rowLp.bottomMargin = UiUtils.dp(this, 8);
         row.setLayoutParams(rowLp);
+
+        ImageButton options = new ImageButton(this);
+        options.setImageResource(R.drawable.ic_more);
+        options.setBackgroundResource(R.drawable.bg_soft_field);
+        options.setColorFilter(UiUtils.onSurfaceVariant(this));
+        options.setContentDescription(getString(R.string.chat_message_actions));
+        options.setPadding(UiUtils.dp(this, 6), UiUtils.dp(this, 6),
+                UiUtils.dp(this, 6), UiUtils.dp(this, 6));
+        LinearLayout.LayoutParams optionsLp = new LinearLayout.LayoutParams(
+                UiUtils.dp(this, 34), UiUtils.dp(this, 34));
+        if (mine) {
+            optionsLp.setMarginEnd(UiUtils.dp(this, 4));
+        } else {
+            optionsLp.setMarginStart(UiUtils.dp(this, 4));
+        }
+        options.setOnClickListener(v -> showMessageMenu(mine, messageId));
 
         TextView bubble = new TextView(this);
         bubble.setText(meta + "\n" + text);
@@ -176,8 +195,64 @@ public class SocialChatActivity extends AppCompatActivity {
                 ? R.drawable.bg_pill_lime_soft : R.drawable.bg_soft_field);
         bubble.setPadding(UiUtils.dp(this, 12), UiUtils.dp(this, 8),
                 UiUtils.dp(this, 12), UiUtils.dp(this, 8));
-        bubble.setMaxWidth(UiUtils.dp(this, 280));
-        row.addView(bubble);
+        bubble.setMaxWidth(UiUtils.dp(this, 270));
+        bubble.setOnLongClickListener(v -> {
+            showMessageMenu(mine, messageId);
+            return true;
+        });
+        if (mine) {
+            row.addView(options, optionsLp);
+            row.addView(bubble);
+        } else {
+            row.addView(bubble);
+            row.addView(options, optionsLp);
+        }
         messages.addView(row);
+    }
+
+    private void showMessageMenu(boolean mine, String messageId) {
+        List<String> labels = new ArrayList<>();
+        labels.add(getString(R.string.chat_delete_for_me));
+        if (mine) {
+            labels.add(getString(R.string.chat_delete_for_everyone));
+        }
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.chat_message_actions)
+                .setItems(labels.toArray(new String[0]), (dialog, which) -> {
+                    boolean forEveryone = mine && which == 1;
+                    if (forEveryone) {
+                        confirmDeleteForEveryone(messageId);
+                    } else {
+                        deleteMessage(messageId, false);
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void confirmDeleteForEveryone(String messageId) {
+        new MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.chat_delete_confirm_title)
+                .setMessage(R.string.chat_delete_for_everyone_message)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.chat_delete_for_everyone,
+                        (dialog, which) -> deleteMessage(messageId, true))
+                .show();
+    }
+
+    private void deleteMessage(String messageId, boolean forEveryone) {
+        if (forEveryone && !social.isConnected()) {
+            Toast.makeText(this, R.string.social_offline, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        boolean deleted = groupMode
+                ? social.deleteGroupMessage(targetId, messageId, forEveryone)
+                : social.deleteDirectMessage(targetId, messageId, forEveryone);
+        if (deleted) {
+            Toast.makeText(this, R.string.chat_message_deleted, Toast.LENGTH_SHORT).show();
+            render();
+        } else {
+            Toast.makeText(this, R.string.chat_delete_failed, Toast.LENGTH_SHORT).show();
+        }
     }
 }

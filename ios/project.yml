@@ -27,8 +27,8 @@ targets:
       path: ZoneHunt/Info.plist
       properties:
         CFBundleDisplayName: Zone Hunt
-        CFBundleShortVersionString: "1.7.6"
-        CFBundleVersion: "23"
+        CFBundleShortVersionString: "1.7.7"
+        CFBundleVersion: "24"
         UILaunchScreen: {}
         UIRequiresFullScreen: true
         UIUserInterfaceStyle: Dark
@@ -43,8 +43,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.zonehunt.app
-        MARKETING_VERSION: "1.7.6"
-        CURRENT_PROJECT_VERSION: "23"
+        MARKETING_VERSION: "1.7.7"
+        CURRENT_PROJECT_VERSION: "24"
         TARGETED_DEVICE_FAMILY: "1"
         SWIFT_VERSION: "5.0"
         IPHONEOS_DEPLOYMENT_TARGET: "16.0"

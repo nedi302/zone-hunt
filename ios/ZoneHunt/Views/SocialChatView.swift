@@ -27,6 +27,7 @@ struct SocialChatView: View {
     @State private var draft = ""
     @State private var toastText: String?
     @State private var toastToken = UUID()
+    @State private var pendingDeleteEveryone: PendingDelete?
     @FocusState private var inputFocused: Bool
 
     private struct ChatRow: Identifiable {
@@ -34,6 +35,11 @@ struct SocialChatView: View {
         let mine: Bool
         let text: String
         let meta: String
+    }
+
+    private struct PendingDelete: Identifiable {
+        let id = UUID()
+        let messageId: String
     }
 
     private var isMuted: Bool {
@@ -90,6 +96,14 @@ struct SocialChatView: View {
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .appLanguageChanged)) { _ in }
+        .alert(item: $pendingDeleteEveryone) { pending in
+            Alert(title: Text(L10n.t("chat_delete_confirm_title")),
+                  message: Text(L10n.t("chat_delete_for_everyone_message")),
+                  primaryButton: .destructive(Text(L10n.t("chat_delete_for_everyone")), action: {
+                      deleteMessage(messageId: pending.messageId, forEveryone: true)
+                  }),
+                  secondaryButton: .cancel(Text(L10n.t("cancel"))))
+        }
     }
 
     private var header: some View {
@@ -184,7 +198,10 @@ struct SocialChatView: View {
     private func bubble(_ row: ChatRow) -> some View {
         HStack(alignment: .bottom, spacing: 6) {
             if row.mine {
-                Spacer(minLength: 46)
+                Spacer(minLength: 28)
+            }
+            if row.mine {
+                messageMenu(row)
             }
             VStack(alignment: row.mine ? .trailing : .leading, spacing: 4) {
                 Text(row.text)
@@ -205,10 +222,62 @@ struct SocialChatView: View {
                     .font(.system(size: 10, weight: .medium, design: .rounded))
                     .foregroundColor(Theme.textSecondary)
             }
+            .contextMenu {
+                messageActions(row)
+            }
             if !row.mine {
-                Spacer(minLength: 46)
+                messageMenu(row)
+            }
+            if !row.mine {
+                Spacer(minLength: 28)
             }
         }
+    }
+
+    private func messageMenu(_ row: ChatRow) -> some View {
+        Menu {
+            messageActions(row)
+        } label: {
+            Image(systemName: "ellipsis")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Theme.textSecondary)
+                .frame(width: 28, height: 28)
+                .background(Circle().fill(Theme.cardStrong))
+                .overlay(Circle().stroke(Theme.border, lineWidth: 1))
+                .padding(.bottom, 14)
+        }
+        .accessibilityLabel(Text(L10n.t("chat_message_actions")))
+    }
+
+    @ViewBuilder
+    private func messageActions(_ row: ChatRow) -> some View {
+        Button(role: .destructive) {
+            deleteMessage(messageId: row.id, forEveryone: false)
+        } label: {
+            Label(L10n.t("chat_delete_for_me"), systemImage: "trash")
+        }
+        if row.mine {
+            Button(role: .destructive) {
+                pendingDeleteEveryone = PendingDelete(messageId: row.id)
+            } label: {
+                Label(L10n.t("chat_delete_for_everyone"), systemImage: "trash.slash")
+            }
+        }
+    }
+
+    private func deleteMessage(messageId: String, forEveryone: Bool) {
+        if forEveryone && !social.connected {
+            showToast(L10n.t("social_offline"))
+            return
+        }
+        let ok: Bool
+        switch target {
+        case .direct(let uid, _):
+            ok = social.deleteDirectMessage(friendUid: uid, messageId: messageId, forEveryone: forEveryone)
+        case .group(let gid, _):
+            ok = social.deleteGroupMessage(gid: gid, messageId: messageId, forEveryone: forEveryone)
+        }
+        showToast(L10n.t(ok ? "chat_message_deleted" : "chat_delete_failed"))
     }
 
     private var inputBar: some View {

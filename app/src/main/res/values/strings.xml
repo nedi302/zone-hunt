@@ -933,4 +933,14 @@
     <string name="game_reveal_tap">"Tap to flip"</string>
     <string name="game_reveal_hint">"Only you can see this card. Flip it over to reveal your role."</string>
     <string name="game_reveal_continue">"Understood – let's go!"</string>
+    <string name="chat_message_actions">"Message actions"</string>
+    <string name="chat_delete_for_me">"Delete for me"</string>
+    <string name="chat_delete_for_everyone">"Delete for everyone"</string>
+    <string name="chat_delete_confirm_title">"Delete for everyone?"</string>
+    <string name="chat_delete_for_everyone_message">"This message will be removed for all chat participants."</string>
+    <string name="chat_message_deleted">"Message deleted."</string>
+    <string name="chat_delete_failed">"Message could not be deleted."</string>
+    <string name="social_event_map_desc">"Event map for %1$s"</string>
+    <string name="social_event_map_hint">"Tap the map to open the exact event location in your maps app."</string>
+    <string name="social_event_map_no_app">"No maps app available."</string>
 </resources>
